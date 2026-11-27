@@ -12,6 +12,10 @@ export function slugify(value, { maxLength = 60 } = {}) {
   return normalized;
 }
 
+export function normalizeStoreSlug(value) {
+  return slugify(value, { maxLength: 80 });
+}
+
 export function createWorkspaceSlug(name, suffix) {
   const base = slugify(name, { maxLength: 60 }) || 'workspace';
   const safeSuffix = slugify(suffix, { maxLength: 12 }) || 'workspace';

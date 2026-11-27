@@ -20,7 +20,7 @@ import {
   uploadProductImage,
 } from '../../../services/catalogueService';
 
-export function ProductImageManager({ businessId, productId }) {
+export function ProductImageManager({ businessId, productId, compact = false }) {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -230,18 +230,24 @@ export function ProductImageManager({ businessId, productId }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className={compact ? 'space-y-2' : 'space-y-4'}>
       {error ? <Alert variant="error">{error}</Alert> : null}
       {success ? <Alert variant="success">{success}</Alert> : null}
 
-      <div className="flex flex-col gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-slate-800">Product photos</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+      <div
+        className={`flex flex-col rounded-lg border border-dashed border-slate-300 bg-slate-50 sm:flex-row sm:items-center sm:justify-between ${
+          compact ? 'gap-2 p-2.5' : 'gap-3 p-4'
+        }`}
+      >
+        <div className="min-w-0">
+          <p className={`font-semibold text-slate-800 ${compact ? 'text-xs' : 'text-sm'}`}>
+            Product photos
+          </p>
+          <p className={`text-slate-500 ${compact ? 'text-[10px] leading-4' : 'mt-1 text-xs leading-relaxed'}`}>
             JPEG, PNG, WebP or AVIF. Maximum 5 MB each. Photos are stored privately.
           </p>
         </div>
-        <div>
+        <div className="shrink-0">
           <input
             ref={fileInputRef}
             id="product-image-upload"
@@ -254,6 +260,7 @@ export function ProductImageManager({ businessId, productId }) {
           />
           <Button
             variant="secondary"
+            size={compact ? 'sm' : 'md'}
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
           >
@@ -299,21 +306,35 @@ export function ProductImageManager({ businessId, productId }) {
       ) : null}
 
       {!loading && images.length === 0 ? (
-        <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
+        <p
+          className={`rounded-lg border border-slate-200 bg-white text-center text-slate-500 ${
+            compact ? 'px-3 py-3 text-xs' : 'px-4 py-6 text-sm'
+          }`}
+        >
           No product photos yet.
         </p>
       ) : null}
 
       {images.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div
+          className={
+            compact ? 'grid gap-2 sm:grid-cols-2 xl:grid-cols-3' : 'grid gap-4 md:grid-cols-2'
+          }
+        >
           {images.map((image, index) => {
             const isWorking = workingId === image.id;
             return (
               <div
                 key={image.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                className={`border border-slate-200 bg-white ${
+                  compact ? 'flex gap-2 rounded-lg p-2' : 'overflow-hidden rounded-xl'
+                }`}
               >
-                <div className="relative aspect-[4/3] bg-slate-100">
+                <div
+                  className={`relative shrink-0 overflow-hidden bg-slate-100 ${
+                    compact ? 'h-14 w-14 rounded-lg' : 'aspect-[4/3]'
+                  }`}
+                >
                   {image.url ? (
                     <img
                       src={image.url}
@@ -326,30 +347,54 @@ export function ProductImageManager({ businessId, productId }) {
                     </div>
                   )}
                   {image.isPrimary ? (
-                    <Badge
-                      variant="brand"
-                      className="absolute left-3 top-3 bg-white/95"
-                    >
-                      <Star className="h-3 w-3" aria-hidden="true" />
-                      Primary
-                    </Badge>
+                    compact ? (
+                      <span className="absolute right-0 top-0 rounded-bl-lg bg-white/95 p-1 text-amber-500">
+                        <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Badge
+                        variant="brand"
+                        className="absolute left-3 top-3 bg-white/95"
+                      >
+                        <Star className="h-3 w-3" aria-hidden="true" />
+                        Primary
+                      </Badge>
+                    )
                   ) : null}
                 </div>
 
-                <div className="space-y-3 p-4">
-                  <FormField
-                    id={`image-alt-${image.id}`}
-                    label="Image description"
-                    value={altDrafts[image.id] ?? ''}
-                    onChange={(event) =>
-                      setAltDrafts((current) => ({
-                        ...current,
-                        [image.id]: event.target.value,
-                      }))
-                    }
-                    maxLength={300}
-                    hint="Describe the photo for accessibility and future AI search."
-                  />
+                <div className={compact ? 'min-w-0 flex-1 space-y-1.5' : 'space-y-3 p-4'}>
+                  {compact ? (
+                    <input
+                      id={`image-alt-${image.id}`}
+                      type="text"
+                      value={altDrafts[image.id] ?? ''}
+                      onChange={(event) =>
+                        setAltDrafts((current) => ({
+                          ...current,
+                          [image.id]: event.target.value,
+                        }))
+                      }
+                      maxLength={300}
+                      placeholder="Image description"
+                      aria-label="Image description"
+                      className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                    />
+                  ) : (
+                    <FormField
+                      id={`image-alt-${image.id}`}
+                      label="Image description"
+                      value={altDrafts[image.id] ?? ''}
+                      onChange={(event) =>
+                        setAltDrafts((current) => ({
+                          ...current,
+                          [image.id]: event.target.value,
+                        }))
+                      }
+                      maxLength={300}
+                      hint="Describe the photo for accessibility and future AI search."
+                    />
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -364,7 +409,7 @@ export function ProductImageManager({ businessId, productId }) {
                           aria-hidden="true"
                         />
                       ) : null}
-                      Save description
+                      {compact ? 'Save' : 'Save description'}
                     </Button>
                     {!image.isPrimary ? (
                       <Button

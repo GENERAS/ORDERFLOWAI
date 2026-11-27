@@ -30,7 +30,6 @@ import {
   updateProduct,
 } from '../../services/catalogueService';
 import { cn } from '../../utils/cn';
-import { formatCurrency } from '../../utils/format';
 import {
   canManageTaxonomy,
   createEmptyVariant,
@@ -374,31 +373,28 @@ export default function ProductEditorPage() {
   }
 
   return (
-    <section className="space-y-6" aria-labelledby="product-editor-title">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+    <section className="space-y-3" aria-labelledby="product-editor-title">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <Link
             to="/products"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:text-brand-800"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowLeft className="h-3 w-3" aria-hidden="true" />
             Back to catalogue
           </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-1 flex min-w-0 items-center gap-2">
             <h2
               id="product-editor-title"
-              className="text-lg font-semibold tracking-tight text-slate-900"
+              className="truncate text-base font-semibold tracking-tight text-slate-900"
             >
               {isNew ? 'New product' : form.name || 'Edit product'}
             </h2>
             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
           </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">
-            Product details, variants and real photos are saved to this workspace only.
-          </p>
         </div>
 
-        <Button type="submit" form="product-form" size="lg" disabled={saving}>
+        <Button type="submit" form="product-form" disabled={saving}>
           {saving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
@@ -411,23 +407,28 @@ export default function ProductEditorPage() {
       {error ? <Alert variant="error">{error}</Alert> : null}
       {success || justCreated ? (
         <Alert variant="success">
-          {success || 'Product created. You can add photos below.'}
+          {success || 'Product created. Add photos here.'}
         </Alert>
       ) : null}
 
-      <form id="product-form" className="space-y-6" onSubmit={handleSubmit} noValidate>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+      <form
+        id="product-form"
+        className="product-compact space-y-3"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.7fr)]">
+          <div className="space-y-3">
             <Card>
-              <CardHeader>
+              <CardHeader className="!px-4 !pt-3">
                 <div>
                   <CardTitle as="h3">Product details</CardTitle>
-                  <CardDescription>
-                    The customer-facing name and description for this catalogue item.
+                  <CardDescription className="!mt-0.5 !text-xs">
+                    Name and customer-facing description.
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="!px-4 !pb-3 !pt-1">
                 <FormField
                   id="product-name"
                   label="Product name"
@@ -438,8 +439,7 @@ export default function ProductEditorPage() {
                   maxLength={200}
                   placeholder="e.g. Handwoven storage basket"
                 />
-
-                <div>
+                <div className="mt-2">
                   <label htmlFor="product-description" className={labelClasses}>
                     Description
                   </label>
@@ -447,49 +447,124 @@ export default function ProductEditorPage() {
                     id="product-description"
                     value={form.description}
                     onChange={updateField('description')}
-                    rows={5}
+                    rows={3}
                     maxLength={5000}
-                    className={cn(controlClasses, 'mt-1.5 min-h-28 resize-y')}
+                    className={cn(controlClasses, 'mt-1.5 min-h-16 resize-y')}
                     placeholder="Materials, dimensions, colours and other useful details."
                   />
-                  <p className="mt-1.5 text-xs text-slate-500">
-                    {form.description.length}/5000 characters
-                  </p>
                 </div>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader>
+              <CardHeader className="!px-4 !pt-3">
                 <div>
-                  <CardTitle as="h3">Product attributes</CardTitle>
-                  <CardDescription>
-                    Flexible details such as material, colour or capacity.
+                  <CardTitle as="h3">Setup</CardTitle>
+                  <CardDescription className="!mt-0.5 !text-xs">
+                    Status, grouping, price and codes.
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent>
-                <AttributeFields
-                  attributes={productAttributes}
-                  values={attributeValues}
-                  onChange={setAttributeValue}
-                  prefix="product-attribute"
-                />
+              <CardContent className="!px-4 !pb-3 !pt-1">
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <SelectField
+                    id="product-status"
+                    label="Status"
+                    value={form.status}
+                    onChange={updateField('status')}
+                    options={PRODUCT_STATUS_OPTIONS}
+                    placeholder="Select a status"
+                  />
+                  <SelectField
+                    id="product-category"
+                    label="Category"
+                    value={form.categoryId}
+                    onChange={updateField('categoryId')}
+                    options={categoryOptions}
+                    placeholder="No category"
+                  />
+                  <SelectField
+                    id="product-brand"
+                    label="Brand"
+                    value={form.brandId}
+                    onChange={updateField('brandId')}
+                    options={meta.brands.map((brand) => ({
+                      value: brand.id,
+                      label: brand.name,
+                    }))}
+                    placeholder="No brand"
+                  />
+                  <FormField
+                    id="product-price"
+                    label={`Price (${currency})`}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={form.price}
+                    onChange={updateField('price')}
+                    error={errors.price}
+                    required
+                  />
+                  <FormField
+                    id="product-sku"
+                    label="SKU"
+                    value={form.sku}
+                    onChange={updateField('sku')}
+                    maxLength={80}
+                  />
+                  <FormField
+                    id="product-barcode"
+                    label="Barcode"
+                    value={form.barcode}
+                    onChange={updateField('barcode')}
+                    maxLength={80}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] font-semibold text-brand-700">
+                  <Link to="/products/categories">Manage categories</Link>
+                  <Link to="/products/brands">Manage brands</Link>
+                  <Link to="/products/attributes">Manage attributes</Link>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="!px-4 !pt-3">
+                <div>
+                  <CardTitle as="h3">Attributes</CardTitle>
+                  <CardDescription className="!mt-0.5 !text-xs">
+                    Optional product details.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="!px-4 !pb-3 !pt-1">
+                <details open={productAttributes.length > 0}>
+                  <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+                    Product attributes ({productAttributes.length})
+                  </summary>
+                  <div className="mt-2">
+                    <AttributeFields
+                      attributes={productAttributes}
+                      values={attributeValues}
+                      onChange={setAttributeValue}
+                      prefix="product-attribute"
+                    />
+                  </div>
+                </details>
                 {!canManage && productAttributes.length === 0 ? (
-                  <p className="mt-3 text-xs text-slate-500">
-                    A manager or admin can configure reusable attributes in the
-                    Attributes page.
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    A manager or admin can configure reusable attributes.
                   </p>
                 ) : null}
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader>
+              <CardHeader className="!px-4 !pt-3">
                 <div>
                   <CardTitle as="h3">Variants</CardTitle>
-                  <CardDescription>
-                    Optional sizes, colours or other selectable options.
+                  <CardDescription className="!mt-0.5 !text-xs">
+                    Optional selectable options.
                   </CardDescription>
                 </div>
                 <Button
@@ -506,117 +581,122 @@ export default function ProductEditorPage() {
                   Add variant
                 </Button>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="!px-4 !pb-3 !pt-1">
                 {variants.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                    This product has no variants. It is sold as a single option.
+                  <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-center text-xs text-slate-500">
+                    Sold as a single option.
                   </p>
                 ) : null}
 
-                {variants.map((variant, index) => (
-                  <div
-                    key={variant.id ?? `new-variant-${index}`}
-                    className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
-                  >
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <p className="text-sm font-semibold text-slate-800">
-                        Variant {index + 1}
-                      </p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setVariants((current) =>
-                            current.filter(
-                              (_, variantIndex) => variantIndex !== index,
-                            ),
-                          )
-                        }
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                <details open={variants.length > 0}>
+                  <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+                    Configured variants ({variants.length})
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    {variants.map((variant, index) => (
+                      <div
+                        key={variant.id ?? `new-variant-${index}`}
+                        className="rounded-lg border border-slate-200 bg-slate-50/60 p-2"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Remove
-                      </Button>
-                    </div>
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-slate-800">
+                            Variant {index + 1}
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setVariants((current) =>
+                                current.filter(
+                                  (_, variantIndex) => variantIndex !== index,
+                                ),
+                              )
+                            }
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Remove
+                          </Button>
+                        </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        id={`variant-name-${index}`}
-                        label="Variant name"
-                        value={variant.name}
-                        onChange={(event) =>
-                          updateVariant(index, 'name', event.target.value)
-                        }
-                        required
-                        maxLength={160}
-                        placeholder="e.g. Large / Indigo"
-                      />
-                      <SelectField
-                        id={`variant-status-${index}`}
-                        label="Status"
-                        value={variant.status}
-                        onChange={(event) =>
-                          updateVariant(index, 'status', event.target.value)
-                        }
-                        options={VARIANT_STATUS_OPTIONS}
-                        placeholder="Select a status"
-                      />
-                      <FormField
-                        id={`variant-sku-${index}`}
-                        label="Variant SKU"
-                        value={variant.sku}
-                        onChange={(event) =>
-                          updateVariant(index, 'sku', event.target.value)
-                        }
-                        maxLength={80}
-                      />
-                      <FormField
-                        id={`variant-barcode-${index}`}
-                        label="Variant barcode"
-                        value={variant.barcode}
-                        onChange={(event) =>
-                          updateVariant(index, 'barcode', event.target.value)
-                        }
-                        maxLength={80}
-                      />
-                      <FormField
-                        id={`variant-price-${index}`}
-                        label={`Price override (${currency})`}
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={variant.priceOverride}
-                        onChange={(event) =>
-                          updateVariant(index, 'priceOverride', event.target.value)
-                        }
-                        hint="Leave blank to use the product price."
-                      />
-                    </div>
+                        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                          <FormField
+                            id={`variant-name-${index}`}
+                            label="Variant name"
+                            value={variant.name}
+                            onChange={(event) =>
+                              updateVariant(index, 'name', event.target.value)
+                            }
+                            required
+                            maxLength={160}
+                            placeholder="e.g. Large / Indigo"
+                          />
+                          <SelectField
+                            id={`variant-status-${index}`}
+                            label="Status"
+                            value={variant.status}
+                            onChange={(event) =>
+                              updateVariant(index, 'status', event.target.value)
+                            }
+                            options={VARIANT_STATUS_OPTIONS}
+                            placeholder="Select a status"
+                          />
+                          <FormField
+                            id={`variant-sku-${index}`}
+                            label="Variant SKU"
+                            value={variant.sku}
+                            onChange={(event) =>
+                              updateVariant(index, 'sku', event.target.value)
+                            }
+                            maxLength={80}
+                          />
+                          <FormField
+                            id={`variant-barcode-${index}`}
+                            label="Variant barcode"
+                            value={variant.barcode}
+                            onChange={(event) =>
+                              updateVariant(index, 'barcode', event.target.value)
+                            }
+                            maxLength={80}
+                          />
+                          <FormField
+                            id={`variant-price-${index}`}
+                            label={`Price override (${currency})`}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={variant.priceOverride}
+                            onChange={(event) =>
+                              updateVariant(index, 'priceOverride', event.target.value)
+                            }
+                            hint="Leave blank to use the product price."
+                          />
+                        </div>
 
-                    <div className="mt-4">
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Variant attributes
-                      </p>
-                      <AttributeFields
-                        attributes={variantAttributes}
-                        values={variant.attributes}
-                        onChange={(attributeId, value) =>
-                          setVariantAttributeValue(index, attributeId, value)
-                        }
-                        prefix={`variant-${index}-attribute`}
-                      />
-                    </div>
+                        {variantAttributes.length > 0 ? (
+                          <details className="mt-2">
+                            <summary className="cursor-pointer text-[11px] font-semibold text-slate-500">
+                              Variant attributes
+                            </summary>
+                            <div className="mt-2">
+                              <AttributeFields
+                                attributes={variantAttributes}
+                                values={variant.attributes}
+                                onChange={(attributeId, value) =>
+                                  setVariantAttributeValue(index, attributeId, value)
+                                }
+                                prefix={`variant-${index}-attribute`}
+                              />
+                            </div>
+                          </details>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </details>
 
-                {variants.length > 0 ? (
-                  <p className="text-xs leading-relaxed text-slate-500">
-                    Removing a saved variant keeps its historical record but marks it
-                    inactive.
-                  </p>
-                ) : null}
                 {errors.variants ? (
-                  <p className="text-xs font-medium text-red-600">
+                  <p className="mt-2 text-xs font-medium text-red-600">
                     {errors.variants}
                   </p>
                 ) : null}
@@ -624,166 +704,40 @@ export default function ProductEditorPage() {
             </Card>
           </div>
 
-          <div className="space-y-6">
+          <div>
             <Card>
-              <CardHeader>
+              <CardHeader className="!px-4 !pt-3">
                 <div>
-                  <CardTitle as="h3">Organisation</CardTitle>
-                  <CardDescription>
-                    How this product is grouped and displayed.
+                  <CardTitle as="h3">Photos</CardTitle>
+                  <CardDescription className="!mt-0.5 !text-xs">
+                    High-quality images for this product.
                   </CardDescription>
                 </div>
+                {isNew ? (
+                  <Badge variant="neutral">
+                    <ImagePlus className="h-3 w-3" aria-hidden="true" />
+                    After saving
+                  </Badge>
+                ) : null}
               </CardHeader>
-              <CardContent className="space-y-4">
-                <SelectField
-                  id="product-status"
-                  label="Status"
-                  value={form.status}
-                  onChange={updateField('status')}
-                  options={PRODUCT_STATUS_OPTIONS}
-                  placeholder="Select a status"
-                />
-                <SelectField
-                  id="product-category"
-                  label="Category"
-                  value={form.categoryId}
-                  onChange={updateField('categoryId')}
-                  options={categoryOptions}
-                  placeholder="No category"
-                  hint={
-                    !canManage
-                      ? 'A manager or admin manages categories.'
-                      : undefined
-                  }
-                />
-                <SelectField
-                  id="product-brand"
-                  label="Brand"
-                  value={form.brandId}
-                  onChange={updateField('brandId')}
-                  options={meta.brands.map((brand) => ({
-                    value: brand.id,
-                    label: brand.name,
-                  }))}
-                  placeholder="No brand"
-                />
-                <div className="grid gap-2 border-t border-slate-100 pt-4 text-xs">
-                  <Link
-                    to="/products/categories"
-                    className="font-semibold text-brand-700 hover:text-brand-800"
-                  >
-                    Manage categories
-                  </Link>
-                  <Link
-                    to="/products/brands"
-                    className="font-semibold text-brand-700 hover:text-brand-800"
-                  >
-                    Manage brands
-                  </Link>
-                  <Link
-                    to="/products/attributes"
-                    className="font-semibold text-brand-700 hover:text-brand-800"
-                  >
-                    Manage attributes
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div>
-                  <CardTitle as="h3">Pricing and codes</CardTitle>
-                  <CardDescription>
-                    Workspace currency: {currency}
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <FormField
-                  id="product-price"
-                  label={`Base price (${currency})`}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.price}
-                  onChange={updateField('price')}
-                  error={errors.price}
-                  required
-                  hint={
-                    Number.isFinite(Number(form.price))
-                      ? formatCurrency(Number(form.price), { currency })
-                      : undefined
-                  }
-                />
-                <FormField
-                  id="product-sku"
-                  label="SKU"
-                  value={form.sku}
-                  onChange={updateField('sku')}
-                  maxLength={80}
-                  hint="Unique per business across products and variants."
-                />
-                <FormField
-                  id="product-barcode"
-                  label="Barcode"
-                  value={form.barcode}
-                  onChange={updateField('barcode')}
-                  maxLength={80}
-                  hint="Optional. Unique per business when supplied."
-                />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div>
-                  <CardTitle as="h3">Catalogue guidance</CardTitle>
-                  <CardDescription>
-                    Useful before publishing this product.
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs leading-relaxed text-slate-500">
-                <p>Use clear names customers would recognise.</p>
-                <p>Keep draft products hidden until the details and photos are ready.</p>
-                <p>Archive products instead of deleting them to preserve history.</p>
+              <CardContent className="!px-4 !pb-3 !pt-1">
+                {isNew ? (
+                  <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-center text-xs text-slate-500">
+                    Create the product first, then upload photos here.
+                  </p>
+                ) : (
+                  <ProductImageManager
+                    key={productId}
+                    businessId={businessId}
+                    productId={productId}
+                    compact
+                  />
+                )}
               </CardContent>
             </Card>
           </div>
         </div>
       </form>
-
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle as="h3">Photos</CardTitle>
-            <CardDescription>
-              Real product photos stored in the private product-images bucket.
-            </CardDescription>
-          </div>
-          {isNew ? (
-            <Badge variant="neutral">
-              <ImagePlus className="h-3 w-3" aria-hidden="true" />
-              After saving
-            </Badge>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {isNew ? (
-            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-              Create the product first. You will be taken straight to its edit page to
-              add photos.
-            </p>
-          ) : (
-            <ProductImageManager
-              key={productId}
-              businessId={businessId}
-              productId={productId}
-            />
-          )}
-        </CardContent>
-      </Card>
     </section>
   );
 }

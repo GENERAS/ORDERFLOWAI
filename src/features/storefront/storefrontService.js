@@ -249,20 +249,27 @@ export async function getStorefrontCheckoutReference({ storeSlug, reference }) {
   const row = unwrapRpc(data);
   if (!row) throw new StorefrontServiceError('This checkout link is no longer valid.');
 
+  const items = (Array.isArray(row.items) ? row.items : []).map((item) => ({
+    productId: item.productId,
+    variantId: item.variantId || null,
+    name: item.name,
+    variantName: item.variantName ?? '',
+    imagePath: item.imagePath || null,
+    imageUrl: item.imageUrl || null,
+    price: Number(item.unitPrice ?? 0),
+    currency: row.currency,
+    quantity: Number(item.quantity ?? 1),
+    lineTotal: Number(item.lineTotal ?? 0),
+  }));
+  const imageUrls = await createSignedUrlMap(items.map((item) => item.imagePath));
+
   return {
     storeName: row.store_name,
     storeSlug: row.store_slug,
     currency: row.currency,
-    items: (Array.isArray(row.items) ? row.items : []).map((item) => ({
-      productId: item.productId,
-      variantId: item.variantId || null,
-      name: item.name,
-      variantName: item.variantName ?? '',
-      imageUrl: null,
-      price: Number(item.unitPrice ?? 0),
-      currency: row.currency,
-      quantity: Number(item.quantity ?? 1),
-      lineTotal: Number(item.lineTotal ?? 0),
+    items: items.map((item) => ({
+      ...item,
+      imageUrl: item.imageUrl || (item.imagePath ? imageUrls.get(item.imagePath) ?? null : null),
     })),
     estimatedTotal: Number(row.estimated_total ?? 0),
     expiresAt: row.expires_at,

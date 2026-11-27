@@ -827,6 +827,15 @@ try {
   checkRpcError('staff cannot update the store profile', staffUpdate, '42501');
   const intruderUpdate = await updateStoreProfile(intruder.client, currentProfile);
   checkRpcError('cross-business store updates are denied', intruderUpdate, '42501');
+  const customSlugResult = await updateStoreProfile(owner.client, {
+    ...currentProfile,
+    slug: `  ${storeSlug.toUpperCase().replace(/-/g, ' ')}  `,
+  });
+  check(
+    'custom store links are normalized',
+    !customSlugResult.error && customSlugResult.store?.slug === storeSlug,
+    customSlugResult.error?.message ?? JSON.stringify(customSlugResult.store?.slug),
+  );
   const slugConflict = await updateStoreProfile(owner.client, {
     ...currentProfile,
     slug: slugB,
@@ -992,6 +1001,25 @@ try {
     'anon can create a signed published product image URL',
     Boolean(imageUrl.url?.includes('token=')),
     typeof imageUrl.error === 'string' ? imageUrl.error : imageUrl.error?.message,
+  );
+  const checkoutReference = await anon.rpc('create_storefront_checkout_reference', {
+    p_store_slug: storeSlug,
+    p_items: [{ product_id: simpleProduct.id, quantity: 1 }],
+    p_channel: 'whatsapp',
+  });
+  check(
+    'anon can create a WhatsApp checkout reference',
+    Boolean(checkoutReference.data?.[0]?.reference),
+    checkoutReference.error?.message,
+  );
+  const checkoutReferenceDetail = await anon.rpc('get_storefront_checkout_reference', {
+    p_store_slug: storeSlug,
+    p_reference: checkoutReference.data?.[0]?.reference,
+  });
+  check(
+    'checkout reference includes the published product image path',
+    checkoutReferenceDetail.data?.[0]?.items?.[0]?.imagePath === imagePath,
+    checkoutReferenceDetail.error?.message ?? JSON.stringify(checkoutReferenceDetail.data?.[0]?.items?.[0]),
   );
   const anonProducts = await anon
     .from('products')

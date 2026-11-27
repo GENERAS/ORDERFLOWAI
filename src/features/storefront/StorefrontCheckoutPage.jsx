@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FormField } from '../../components/ui/FormField';
 import { formatCurrency, formatDateTime } from '../../utils/format';
+import { preloadStorefrontImages } from './imagePreload';
 import { useStorefront } from './StorefrontContext';
 import {
   buildCheckoutUrl,
@@ -130,6 +131,11 @@ export default function StorefrontCheckoutPage() {
   const effectiveItems = referenceData?.items ?? cart;
   const effectiveSubtotal = getCartSubtotal(effectiveItems);
   const effectiveCurrency = referenceData?.currency || store.currency || effectiveItems[0]?.currency || 'RWF';
+
+  useEffect(() => {
+    preloadStorefrontImages(effectiveItems.map((item) => item.imageUrl), { priority: true });
+  }, [effectiveItems]);
+
   const referenceLoading = Boolean(reference)
     && !referenceData
     && !orderStatus
@@ -655,7 +661,14 @@ export default function StorefrontCheckoutPage() {
                 <li key={cartItemKey(item)} className="flex gap-3">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                     {item.imageUrl ? (
-                      <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        loading="eager"
+                        fetchPriority="high"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
                     ) : null}
                   </div>
                   <div className="min-w-0 flex-1">

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Loader2,
   MessageCircle,
@@ -14,6 +16,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { formatCurrency } from '../../utils/format';
+import { preloadStorefrontImages } from './imagePreload';
 import { useStorefront } from './StorefrontContext';
 import {
   buildCheckoutUrl,
@@ -34,7 +37,7 @@ export default function StorefrontProductPage() {
   const [product, setProduct] = useState(null);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [quantity, setQuantity] = useState(1);
-  const [activeImage, setActiveImage] = useState(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [whatsappBusy, setWhatsappBusy] = useState(false);
@@ -42,6 +45,8 @@ export default function StorefrontProductPage() {
   const [whatsappReference, setWhatsappReference] = useState(null);
   const [copied, setCopied] = useState(false);
   const whatsappBusyRef = useRef(false);
+  const touchStartXRef = useRef(null);
+  const thumbnailRefs = useRef([]);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +58,7 @@ export default function StorefrontProductPage() {
         const firstAvailable =
           data.variants.find((variant) => variant.inStock) ?? data.variants[0] ?? null;
         setSelectedVariantId(firstAvailable?.id ?? null);
-        setActiveImage(data.images[0]?.url ?? null);
+        setActiveImageIndex(0);
         setError('');
         setLoading(false);
       })
@@ -72,6 +77,40 @@ export default function StorefrontProductPage() {
     () => product?.variants.find((variant) => variant.id === selectedVariantId) ?? null,
     [product, selectedVariantId],
   );
+  const images = useMemo(
+    () => (product?.images ?? []).filter((image) => image.url),
+    [product],
+  );
+  const activeIndex = images.length === 0 ? 0 : Math.min(activeImageIndex, images.length - 1);
+  const activeImage = images[activeIndex] ?? null;
+
+  useEffect(() => {
+    thumbnailRefs.current[activeIndex]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [activeIndex]);
+
+  useEffect(() => {
+    if (images.length === 0) return;
+    if (images[0].url) preloadStorefrontImages([images[0].url], { priority: true });
+    preloadStorefrontImages(images.slice(1).map((image) => image.url));
+  }, [images]);
+
+  useEffect(() => {
+    if (images.length <= 1) return;
+    const next = images[(activeIndex + 1) % images.length];
+    if (next?.url) preloadStorefrontImages([next.url]);
+  }, [activeIndex, images]);
+
+  const goToImage = (direction) => {
+    if (images.length <= 1) return;
+    setActiveImageIndex((current) => {
+      const safeCurrent = Math.min(current, images.length - 1);
+      return (safeCurrent + direction + images.length) % images.length;
+    });
+  };
 
   const unitPrice = selectedVariant?.price ?? product?.price ?? 0;
   const inStock = product
@@ -87,7 +126,7 @@ export default function StorefrontProductPage() {
       variantId: selectedVariant?.id ?? null,
       name: product.name,
       variantName: selectedVariant?.name ?? '',
-      imageUrl: activeImage || product.images[0]?.url || null,
+      imageUrl: activeImage?.url ?? null,
       price: unitPrice,
       currency: product.currency,
       quantity,
@@ -172,7 +211,7 @@ export default function StorefrontProductPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:px-8 lg:pb-12 lg:pt-12">
       <Link
         to={`/store/${storeSlug}`}
         className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-900"
@@ -181,52 +220,97 @@ export default function StorefrontProductPage() {
         Back to collection
       </Link>
 
-      <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:items-start lg:gap-12">
-        <div>
-          <div className="sf-surface aspect-[4/5] overflow-hidden p-2 sm:p-3">
-            <div className="h-full w-full overflow-hidden rounded-[18px] bg-slate-100">
+      <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.85fr)] lg:items-start lg:gap-12">
+        <div className="lg:sticky lg:top-[88px] lg:self-start">
+          <div className="sf-surface overflow-hidden p-2 sm:p-3">
+            <div
+              className="relative h-[45vh] w-full touch-pan-y overflow-hidden rounded-3xl bg-white md:h-[70vh]"
+              onTouchStart={(event) => {
+                touchStartXRef.current = event.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(event) => {
+                const startX = touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (startX === null || startX === undefined) return;
+                const deltaX = (event.changedTouches[0]?.clientX ?? startX) - startX;
+                if (Math.abs(deltaX) > 40) goToImage(deltaX < 0 ? 1 : -1);
+              }}
+            >
               {activeImage ? (
                 <img
-                  src={activeImage}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
+                  src={activeImage.url}
+                  alt={activeImage.alt || product.name}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="h-full w-full object-contain"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">
                   No image available
                 </div>
               )}
+
+              {images.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => goToImage(-1)}
+                    className="absolute left-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur transition hover:bg-slate-950/80 sm:left-4"
+                    aria-label="Previous product image"
+                  >
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToImage(1)}
+                    className="absolute right-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur transition hover:bg-slate-950/80 sm:right-4"
+                    aria-label="Next product image"
+                  >
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <div
+                    className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-950/70 px-3 py-1 text-[11px] font-bold text-white backdrop-blur"
+                    aria-live="polite"
+                  >
+                    {activeIndex + 1} / {images.length}
+                  </div>
+                </>
+              ) : null}
             </div>
           </div>
 
-          {product.images.length > 1 ? (
-            <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
-              {product.images.map((image) => (
+          {images.length > 1 ? (
+            <div className="mt-4 flex gap-2 overflow-x-auto pb-1 sm:gap-3">
+              {images.map((image, index) => (
                 <button
-                  key={image.path}
+                  ref={(element) => {
+                    thumbnailRefs.current[index] = element;
+                  }}
+                  key={image.path ?? image.url}
                   type="button"
-                  onClick={() => setActiveImage(image.url)}
-                  className={`h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 bg-white ${
-                    activeImage === image.url
+                  onClick={() => setActiveImageIndex(index)}
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white sm:h-20 sm:w-20 sm:rounded-2xl ${
+                    index === activeIndex
                       ? 'sf-accent-ring border-transparent'
                       : 'border-transparent ring-1 ring-slate-200'
                   }`}
-                  aria-label={`View ${image.alt}`}
+                  aria-label={`View ${image.alt || product.name}`}
                 >
-                  {image.url ? (
-                    <img
-                      src={image.url}
-                      alt={image.alt}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : null}
+                  <img
+                    src={image.url}
+                    alt={image.alt || product.name}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               ))}
             </div>
           ) : null}
         </div>
 
-        <div className="sf-surface p-6 sm:p-8 lg:sticky lg:top-24">
+        <div className="sf-surface p-6 sm:p-8">
           {product.categoryName ? (
             <p className="sf-kicker">{product.categoryName}</p>
           ) : (
@@ -386,6 +470,25 @@ export default function StorefrontProductPage() {
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Price</p>
+          <p className="text-lg font-black tracking-tight sf-accent-text">
+            {product.priceFrom ? 'From ' : ''}
+            {formatCurrency(unitPrice, { currency: product.currency })}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={!inStock}
+          onClick={handleAddToCart}
+          className="inline-flex h-11 items-center gap-2 rounded-xl sf-accent-bg px-5 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+          {inStock ? 'Add to cart' : 'Out of stock'}
+        </button>
       </div>
     </div>
   );

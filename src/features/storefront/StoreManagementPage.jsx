@@ -20,6 +20,7 @@ import { FormField } from '../../components/ui/FormField';
 import mediaStorageManager from '../../services/mediaStorageManager';
 import { formatMediaBytes } from '../../services/media/mediaErrors';
 import { formatCurrency } from '../../utils/format';
+import { normalizeStoreSlug } from '../../utils/slug';
 import { useAuth } from '../auth/authContext';
 import {
   deleteStoreLogo,
@@ -175,6 +176,10 @@ export default function StoreManagementPage() {
     setForm((current) => ({ ...current, [field]: value }));
   };
 
+  const normalizeSlugField = () => {
+    setForm((current) => ({ ...current, slug: normalizeStoreSlug(current.slug) }));
+  };
+
   const storeUrl = store?.slug
     ? `${window.location.origin}/store/${store.slug}`
     : '';
@@ -214,6 +219,15 @@ export default function StoreManagementPage() {
     event.preventDefault();
     if (!businessId) return;
 
+    const normalizedSlug = normalizeStoreSlug(form.slug) || normalizeStoreSlug(form.name);
+    if (normalizedSlug !== form.slug) {
+      setForm((current) => ({ ...current, slug: normalizedSlug }));
+    }
+    if (normalizedSlug.length < 2) {
+      setError('Choose a store link with at least 2 letters or numbers.');
+      return;
+    }
+
     setSaving(true);
     setLogoProgress(0);
     setError('');
@@ -244,6 +258,7 @@ export default function StoreManagementPage() {
       const profile = await updateStoreProfile({
         businessId,
         ...form,
+        slug: normalizedSlug,
         logoPath: nextLogoPath,
         logoMediaAssetId: nextMediaAssetId,
       });
@@ -362,7 +377,13 @@ export default function StoreManagementPage() {
               required
               value={form.slug}
               onChange={updateField('slug')}
-              hint="Lowercase letters, numbers and hyphens."
+              onBlur={normalizeSlugField}
+              maxLength={80}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="my-custom-store"
+              hint="Spaces and capitals are converted into a clean link automatically."
             />
             <div className="sm:col-span-2">
               <label htmlFor="store-description" className="block text-sm font-medium text-slate-700">

@@ -3,11 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Loader2,
-  Menu,
   MessageCircle,
   Minus,
   Phone,
   Plus,
+  Search,
   ShoppingBag,
   Store as StoreIcon,
   Trash2,
@@ -15,9 +15,9 @@ import {
 } from 'lucide-react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../../components/ui/Alert';
-import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { formatCurrency } from '../../utils/format';
+import { preloadStorefrontImages } from './imagePreload';
 import { StorefrontContext } from './StorefrontContext';
 import {
   getPublicStore,
@@ -42,7 +42,9 @@ export default function StorefrontLayout() {
   const [error, setError] = useState('');
   const [cart, setCart] = useState(() => readCart(storeSlug));
   const [cartOpen, setCartOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
+  const [categoryId, setCategoryId] = useState(null);
+  const [sort, setSort] = useState('featured');
 
   useEffect(() => {
     let active = true;
@@ -66,6 +68,7 @@ export default function StorefrontLayout() {
   }, [storeSlug]);
 
   const handleAddToCart = (item) => {
+    preloadStorefrontImages([item.imageUrl], { priority: true });
     setCart(addCartItem(storeSlug, item));
     setCartOpen(true);
   };
@@ -83,9 +86,14 @@ export default function StorefrontLayout() {
     setCart([]);
   };
 
+  const scrollToProducts = () => {
+    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const cartCount = getCartCount(cart);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
   const accent = store?.brandColor ?? '#4f46e5';
+  const preloadCartImages = () => preloadStorefrontImages(cart.map((item) => item.imageUrl));
 
   const contextValue = {
     store,
@@ -99,6 +107,12 @@ export default function StorefrontLayout() {
     clearCart: handleClearCart,
     cartOpen,
     setCartOpen,
+    searchInput,
+    setSearchInput,
+    categoryId,
+    setCategoryId,
+    sort,
+    setSort,
   };
 
   if (loading) {
@@ -138,150 +152,158 @@ export default function StorefrontLayout() {
         className="sf-root min-h-screen bg-slate-50 text-slate-900"
         style={{ '--sf-accent': accent }}
       >
-        <div className="sf-topbar">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6 lg:px-8">
-            <span className="flex min-w-0 items-center gap-2 font-semibold">
-              <StoreIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{store.name}</span>
-            </span>
-            <div className="flex items-center gap-4">
-              {store.contactPhone ? (
-                <a
-                  href={`tel:${store.contactPhone}`}
-                  className="flex items-center gap-1.5 font-semibold hover:text-white"
-                >
-                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                  Help line: {store.contactPhone}
-                </a>
-              ) : null}
-              <span className="hidden sm:inline">Powered by OrderFlow AI</span>
-            </div>
-          </div>
-        </div>
-
-        <header
-          className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"
-          style={{ borderTopColor: accent, borderTopWidth: 2 }}
-        >
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-            <Link
-              to={`/store/${store.slug}`}
-              className="flex min-w-0 items-center gap-3"
-            >
-              {store.logoUrl ? (
-                <img
-                  src={store.logoUrl}
-                  alt={`${store.name} logo`}
-                  className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-slate-200"
-                />
-              ) : (
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white"
-                  style={{ backgroundColor: accent }}
-                >
-                  {store.name.slice(0, 2).toUpperCase()}
-                </span>
-              )}
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-extrabold tracking-tight text-slate-900">
-                  {store.name}
-                </span>
-                <span className="block text-xs text-slate-500">Online store</span>
-              </span>
-            </Link>
-
-            <div className="flex items-center gap-2">
-              <nav className="hidden items-center gap-1 sm:flex">
-                <Link to={`/store/${store.slug}`} className="sf-nav-link">
-                  Home
-                </Link>
-                <Link
-                  to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
-                  className="sf-nav-link"
-                >
-                  Products
-                </Link>
-                {store.contactEmail || store.contactPhone ? (
-                  <a
-                    href={
-                      store.contactEmail
-                        ? `mailto:${store.contactEmail}`
-                        : `tel:${store.contactPhone}`
-                    }
-                    className="sf-nav-link"
-                  >
-                    Contact
-                  </a>
-                ) : null}
-              </nav>
-
-              <button
-                type="button"
-                onClick={() => setCartOpen(true)}
-                className="sf-accent-bg relative inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-95"
-              >
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Cart</span>
-                {cartCount > 0 ? (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white ring-2 ring-white" style={{ backgroundColor: accent }}>
-                    {cartCount}
-                  </span>
-                ) : null}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMobileOpen((open) => !open)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 sm:hidden"
-                aria-label="Toggle navigation"
-              >
-                {mobileOpen ? (
-                  <X className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <Menu className="h-5 w-5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {mobileOpen ? (
-            <nav className="border-t border-slate-200 bg-white px-4 py-3 sm:hidden">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3 py-3">
               <Link
                 to={`/store/${store.slug}`}
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="flex min-w-0 shrink-0 items-center gap-2.5"
               >
-                Home
+                <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-gray-200/80 bg-gray-50">
+                  {store.logoUrl ? (
+                    <img
+                      src={store.logoUrl}
+                      alt={`${store.name} logo`}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="flex h-full w-full items-center justify-center text-xs font-black text-white"
+                      style={{ backgroundColor: accent }}
+                    >
+                      {store.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 truncate text-sm font-black tracking-tight text-slate-900 sm:text-base">
+                    <span className="truncate">{store.name}</span>
+                  </span>
+                  <span className="block truncate text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                    {store.contactAddress ? store.contactAddress.split(',')[0] : 'Online store'}
+                  </span>
+                </span>
               </Link>
-              <Link
-                to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+
+              <label className="relative mx-2 hidden max-w-lg flex-1 items-center group sm:flex">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-900"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search products..."
+                  aria-label="Search products"
+                  className="w-full rounded-xl border border-slate-200/80 bg-slate-100/90 py-2 pl-9 pr-8 text-xs font-medium text-slate-900 outline-none transition hover:bg-slate-100 focus:border-slate-900 focus:bg-white focus:ring-2 focus:ring-slate-900"
+                />
+                {searchInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="absolute right-2.5 top-1/2 rounded-full p-0.5 text-slate-400 -translate-y-1/2 hover:bg-slate-200/60 hover:text-slate-700"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </label>
+
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <nav className="hidden items-center gap-1 lg:flex">
+                  <Link
+                    to={`/store/${store.slug}`}
+                    className="sf-nav-link text-xs"
+                  >
+                    Home
+                  </Link>
+                  <button type="button" onClick={scrollToProducts} className="sf-nav-link text-xs">
+                    Products
+                  </button>
+                  {store.contactEmail || store.contactPhone ? (
+                    <a
+                      href={
+                        store.contactEmail
+                          ? `mailto:${store.contactEmail}`
+                          : `tel:${store.contactPhone}`
+                      }
+                      className="sf-nav-link text-xs"
+                    >
+                      Contact
+                    </a>
+                  ) : null}
+                </nav>
+
+                {store.contactPhone ? (
+                  <a
+                    href={`tel:${store.contactPhone}`}
+                    className="hidden h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 sm:inline-flex"
+                  >
+                    <Phone className="h-3.5 w-3.5 sf-accent-text" aria-hidden="true" />
+                    Call
+                  </a>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  onPointerEnter={preloadCartImages}
+                  onFocus={preloadCartImages}
+                  className="relative inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 sm:px-4"
+                  aria-label={`Open cart with ${cartCount} items`}
+                >
+                  <ShoppingBag className="h-4 w-4 sf-accent-text" aria-hidden="true" />
+                  <span className="hidden sm:inline">Cart</span>
+                  {cartCount > 0 ? (
+                    <span
+                      className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white ring-2 ring-white"
+                      style={{ backgroundColor: accent }}
+                    >
+                      {cartCount}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2 flex items-center gap-2 border-t border-slate-100 py-2 sm:hidden">
+              <label className="relative flex flex-1 items-center group">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-900"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search products..."
+                  aria-label="Search products"
+                  className="w-full rounded-xl border border-slate-200/80 bg-slate-100/90 py-1.5 pl-8 pr-8 text-xs font-medium text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+                />
+                {searchInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="absolute right-2.5 top-1/2 rounded-full p-0.5 text-slate-400 -translate-y-1/2"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </label>
+              <button
+                type="button"
+                onClick={scrollToProducts}
+                className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
               >
                 Products
-              </Link>
-              {store.contactEmail || store.contactPhone ? (
-                <a
-                  href={
-                    store.contactEmail
-                      ? `mailto:${store.contactEmail}`
-                      : `tel:${store.contactPhone}`
-                  }
-                  className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Contact business
-                </a>
-              ) : null}
-              <Link
-                to="/register"
-                onClick={() => setMobileOpen(false)}
-                className="mt-2 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm font-semibold sf-accent-text"
-              >
-                Sell on OrderFlow AI
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </nav>
-          ) : null}
+              </button>
+            </div>
+          </div>
         </header>
 
         <main>
@@ -297,6 +319,8 @@ export default function StorefrontLayout() {
                     <img
                       src={store.logoUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-10 rounded-xl object-cover ring-1 ring-slate-200"
                     />
                   ) : (
@@ -325,12 +349,13 @@ export default function StorefrontLayout() {
                   >
                     Home
                   </Link>
-                  <Link
-                    to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
+                  <button
+                    type="button"
+                    onClick={scrollToProducts}
                     className="block text-slate-600 hover:text-brand-600"
                   >
                     All products
-                  </Link>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setCartOpen(true)}
@@ -395,23 +420,30 @@ export default function StorefrontLayout() {
         </footer>
 
         {cartOpen ? (
-          <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="fixed inset-0 z-[110]">
             <button
               type="button"
               aria-label="Close cart"
-              className="absolute inset-0 bg-slate-900/40"
+              className="absolute inset-0 bg-slate-900/50"
               onClick={() => setCartOpen(false)}
             />
-            <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">Your cart</p>
-                  <p className="text-xs text-slate-500">{cartCount} item{cartCount === 1 ? '' : 's'}</p>
+            <aside className="sf-cart-panel" role="dialog" aria-label="Your cart">
+              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-5 py-4 text-white">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                    <StoreIcon className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-black">Your cart</p>
+                    <p className="text-[11px] text-slate-300">
+                      {cartCount} item{cartCount === 1 ? '' : 's'}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCartOpen(false)}
-                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                  className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white"
                   aria-label="Close cart"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -443,11 +475,13 @@ export default function StorefrontLayout() {
                       const key = cartItemKey(item);
                       return (
                         <li key={key} className="flex gap-3 border-b border-slate-100 pb-4">
-                          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                             {item.imageUrl ? (
                               <img
                                 src={item.imageUrl}
                                 alt={item.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : null}
@@ -497,31 +531,44 @@ export default function StorefrontLayout() {
                 )}
               </div>
 
-              <div className="border-t border-slate-200 bg-white px-5 py-4">
+              <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/80 p-5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-600">Subtotal</span>
-                  <span className="text-lg font-semibold text-slate-900">
+                  <span className="font-semibold text-slate-600">Subtotal</span>
+                  <span className="text-lg font-black text-slate-900">
                     {formatCurrency(subtotal, { currency: store.currency })}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Final total is confirmed from live catalogue prices at checkout.
-                </p>
-                <Button
-                  className="mt-4 h-11 w-full rounded-xl !bg-brand-600 hover:!bg-brand-700"
-                  disabled={cart.length === 0}
-                  onClick={() => {
-                    setCartOpen(false);
-                    navigate(`/store/${store.slug}/checkout`);
-                  }}
-                >
-                  Proceed to checkout
-                </Button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={cart.length === 0}
+                    onClick={() => {
+                      setCartOpen(false);
+                      navigate(`/store/${store.slug}/checkout`);
+                    }}
+                    onPointerEnter={preloadCartImages}
+                    onFocus={preloadCartImages}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl sf-accent-bg px-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    Checkout
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      scrollToProducts();
+                    }}
+                    className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-black uppercase tracking-wider text-slate-700 transition hover:bg-slate-50"
+                  >
+                    Keep browsing
+                  </button>
+                </div>
                 {cart.length > 0 ? (
                   <button
                     type="button"
                     onClick={handleClearCart}
-                    className="mt-3 w-full text-center text-xs font-medium text-slate-500 hover:text-red-600"
+                    className="w-full text-center text-xs font-medium text-slate-500 hover:text-red-600"
                   >
                     Clear cart
                   </button>
@@ -530,19 +577,6 @@ export default function StorefrontLayout() {
             </aside>
           </div>
         ) : null}
-
-        <div className="fixed bottom-4 right-4 z-40 sm:hidden">
-          {cartCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="sf-accent-bg flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-xl"
-            >
-              <Badge className="border-0 bg-white/20 text-white ring-0">{cartCount}</Badge>
-              View cart
-            </button>
-          ) : null}
-        </div>
       </div>
     </StorefrontContext.Provider>
   );

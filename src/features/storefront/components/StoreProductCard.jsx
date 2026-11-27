@@ -1,75 +1,60 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { PackageSearch } from 'lucide-react';
 import { formatCurrency } from '../../../utils/format';
+import { preloadStorefrontImages } from '../imagePreload';
 
-export default function StoreProductCard({ product, storeSlug }) {
+export default function StoreProductCard({ product, storeSlug, priority = false }) {
   const soldOut = product.availability === 'out_of_stock';
 
+  useEffect(() => {
+    if (priority && product.imageUrl) {
+      preloadStorefrontImages([product.imageUrl], { priority: true });
+    }
+  }, [priority, product.imageUrl]);
+
   return (
-    <Link
-      to={`/store/${storeSlug}/products/${product.id}`}
-      className="group sf-surface flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lg"
-    >
-      <div className="relative aspect-square overflow-hidden bg-brand-50/70">
-        {product.imageUrl ? (
-          <img
-            src={product.imageUrl}
-            alt={product.imageAlt || product.name}
-            loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-brand-50 to-slate-50 px-6 text-center text-sm font-semibold text-slate-400">
-            No image available
+    <article className="sf-surface group h-full overflow-hidden border-slate-200/80 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+      <Link
+        to={`/store/${storeSlug}/products/${product.id}`}
+        className="flex h-full flex-col p-2 md:p-3"
+        aria-label={`View ${product.name}`}
+        onMouseEnter={() => preloadStorefrontImages([product.imageUrl])}
+        onFocus={() => preloadStorefrontImages([product.imageUrl])}
+        onTouchStart={() => preloadStorefrontImages([product.imageUrl])}
+      >
+        <div className="relative">
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 p-4">
+            {product.imageUrl ? (
+              <img
+                src={product.imageUrl}
+                alt={product.imageAlt || product.name}
+                loading={priority ? 'eager' : 'lazy'}
+                fetchPriority={priority ? 'high' : 'auto'}
+                decoding="async"
+                className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.04]"
+              />
+            ) : (
+              <PackageSearch className="h-10 w-10 text-slate-300" aria-hidden="true" />
+            )}
           </div>
-        )}
-        {product.categoryName ? (
-          <span className="absolute left-3 top-3 max-w-[80%] truncate rounded-full px-3 py-1 text-[11px] font-bold text-white shadow-sm sf-accent-bg">
-            {product.categoryName}
-          </span>
-        ) : null}
-        {soldOut ? (
-          <span className="absolute right-3 top-3 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white">
-            Out of stock
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-900">
-            {product.name}
-          </h3>
-          <span
-            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-              soldOut ? 'bg-red-400' : 'bg-emerald-400'
-            }`}
-            aria-hidden="true"
-          />
+          {soldOut ? (
+            <span className="absolute left-3 top-3 rounded-lg bg-red-600 px-3 py-1 text-[11px] font-bold text-white shadow-md">
+              Out of stock
+            </span>
+          ) : null}
         </div>
-        <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-          {product.description || 'View product details and availability.'}
-        </p>
 
-        <div className="mt-auto pt-4">
-          <p className="text-xl font-extrabold tracking-tight sf-accent-text">
+        <div className="mt-2.5 space-y-1">
+          <p className="truncate text-sm font-black tracking-tight sf-accent-text md:text-base">
             {product.priceFrom ? 'From ' : ''}
             {formatCurrency(product.price, { currency: product.currency })}
           </p>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-            <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              {product.hasVariants
-                ? 'Multiple options'
-                : soldOut
-                  ? 'Unavailable'
-                  : 'Available now'}
-            </span>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition group-hover:translate-x-0.5 sf-accent-bg">
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
+          <h3 className="truncate text-xs font-semibold text-slate-900 md:text-sm">
+            {product.name}
+          </h3>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </article>
   );
 }
