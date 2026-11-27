@@ -3,8 +3,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Loader2,
+  Menu,
   MessageCircle,
   Minus,
+  Package,
   Phone,
   Plus,
   Search,
@@ -13,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { formatCurrency } from '../../utils/format';
@@ -37,11 +39,13 @@ import {
 export default function StorefrontLayout() {
   const { storeSlug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [store, setStore] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [cart, setCart] = useState(() => readCart(storeSlug));
   const [cartOpen, setCartOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [categoryId, setCategoryId] = useState(null);
   const [sort, setSort] = useState('featured');
@@ -67,6 +71,11 @@ export default function StorefrontLayout() {
     };
   }, [storeSlug]);
 
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(timeout);
+  }, [location.pathname]);
+
   const handleAddToCart = (item) => {
     preloadStorefrontImages([item.imageUrl], { priority: true });
     setCart(addCartItem(storeSlug, item));
@@ -90,7 +99,29 @@ export default function StorefrontLayout() {
     document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const goToProducts = () => {
+    if (location.pathname === `/store/${storeSlug}`) {
+      scrollToProducts();
+      return;
+    }
+
+    navigate(`/store/${storeSlug}`);
+    window.setTimeout(scrollToProducts, 120);
+  };
+
+  const focusMobileSearch = () => {
+    const input = document.getElementById('storefront-mobile-search');
+    if (!input) return;
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input.focus({ preventScroll: true });
+  };
+
   const cartCount = getCartCount(cart);
+  const isHome = location.pathname === `/store/${storeSlug}`;
+  const isProductPage = location.pathname.includes('/products/');
+  const isCheckoutPage = location.pathname.startsWith(`/store/${storeSlug}/checkout`);
+  const mobileNavItemClass =
+    'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition';
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
   const accent = store?.brandColor ?? '#4f46e5';
   const preloadCartImages = () => preloadStorefrontImages(cart.map((item) => item.imageUrl));
@@ -149,7 +180,7 @@ export default function StorefrontLayout() {
   return (
     <StorefrontContext.Provider value={contextValue}>
       <div
-        className="sf-root min-h-screen bg-slate-50 text-slate-900"
+        className="sf-root min-h-screen bg-slate-50 pb-[calc(4rem+env(safe-area-inset-bottom))] text-slate-900 md:pb-0"
         style={{ '--sf-accent': accent }}
       >
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -221,7 +252,7 @@ export default function StorefrontLayout() {
                   >
                     Home
                   </Link>
-                  <button type="button" onClick={scrollToProducts} className="sf-nav-link text-xs">
+                  <button type="button" onClick={goToProducts} className="sf-nav-link text-xs">
                     Products
                   </button>
                   {store.contactEmail || store.contactPhone ? (
@@ -258,16 +289,30 @@ export default function StorefrontLayout() {
                 >
                   <ShoppingBag className="h-4 w-4 sf-accent-text" aria-hidden="true" />
                   <span className="hidden sm:inline">Cart</span>
-                  {cartCount > 0 ? (
-                    <span
-                      className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white ring-2 ring-white"
-                      style={{ backgroundColor: accent }}
-                    >
-                      {cartCount}
-                    </span>
-                  ) : null}
-                </button>
-              </div>
+                    {cartCount > 0 ? (
+                      <span
+                        className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white ring-2 ring-white"
+                        style={{ backgroundColor: accent }}
+                      >
+                        {cartCount}
+                      </span>
+                    ) : null}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen((open) => !open)}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 sm:hidden"
+                    aria-label="Toggle navigation"
+                    aria-expanded={mobileOpen}
+                  >
+                    {mobileOpen ? (
+                      <X className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <Menu className="h-5 w-5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
             </div>
 
             <div className="mt-2 flex items-center gap-2 border-t border-slate-100 py-2 sm:hidden">
@@ -277,6 +322,7 @@ export default function StorefrontLayout() {
                   aria-hidden="true"
                 />
                 <input
+                  id="storefront-mobile-search"
                   type="search"
                   value={searchInput}
                   onChange={(event) => setSearchInput(event.target.value)}
@@ -297,13 +343,56 @@ export default function StorefrontLayout() {
               </label>
               <button
                 type="button"
-                onClick={scrollToProducts}
+                onClick={goToProducts}
                 className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
               >
                 Products
               </button>
             </div>
           </div>
+
+          {mobileOpen ? (
+            <nav className="border-t border-slate-200 bg-white px-4 py-3 sm:hidden" aria-label="Mobile navigation">
+              <Link
+                to={`/store/${store.slug}`}
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Home
+              </Link>
+              <Link
+                to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
+                onClick={() => {
+                  setMobileOpen(false);
+                  window.setTimeout(scrollToProducts, 120);
+                }}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Products
+              </Link>
+              {store.contactEmail || store.contactPhone ? (
+                <a
+                  href={
+                    store.contactEmail
+                      ? `mailto:${store.contactEmail}`
+                      : `tel:${store.contactPhone}`
+                  }
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Contact business
+                </a>
+              ) : null}
+              <Link
+                to="/register"
+                onClick={() => setMobileOpen(false)}
+                className="mt-2 flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold sf-accent-text"
+              >
+                Sell on OrderFlow AI
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </nav>
+          ) : null}
         </header>
 
         <main>
@@ -351,7 +440,7 @@ export default function StorefrontLayout() {
                   </Link>
                   <button
                     type="button"
-                    onClick={scrollToProducts}
+                    onClick={goToProducts}
                     className="block text-slate-600 hover:text-brand-600"
                   >
                     All products
@@ -418,6 +507,68 @@ export default function StorefrontLayout() {
             </div>
           </div>
         </footer>
+
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          aria-label="Store navigation"
+        >
+          <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-2">
+            <Link
+              to={`/store/${store.slug}`}
+              className={`${mobileNavItemClass} ${isHome ? 'sf-accent-text' : 'text-slate-500'}`}
+              aria-current={isHome ? 'page' : undefined}
+            >
+              <StoreIcon className="h-5 w-5" aria-hidden="true" />
+              <span>Home</span>
+            </Link>
+            <button
+              type="button"
+              onClick={goToProducts}
+              className={`${mobileNavItemClass} ${isProductPage ? 'sf-accent-text' : 'text-slate-500'}`}
+              aria-current={isProductPage ? 'page' : undefined}
+            >
+              <Package className="h-5 w-5" aria-hidden="true" />
+              <span>Products</span>
+            </button>
+            <button
+              type="button"
+              onClick={focusMobileSearch}
+              className={`${mobileNavItemClass} text-slate-500`}
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+              <span>Search</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              onPointerEnter={preloadCartImages}
+              onFocus={preloadCartImages}
+              className={`${mobileNavItemClass} ${cartOpen ? 'sf-accent-text' : 'text-slate-500'}`}
+              aria-label={`Open cart with ${cartCount} items`}
+            >
+              <span className="relative">
+                <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+                {cartCount > 0 ? (
+                  <span
+                    className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[10px] font-bold text-white ring-1 ring-white"
+                    style={{ backgroundColor: accent }}
+                  >
+                    {cartCount}
+                  </span>
+                ) : null}
+              </span>
+              <span>Cart</span>
+            </button>
+            <Link
+              to={`/store/${store.slug}/checkout`}
+              className={`${mobileNavItemClass} ${isCheckoutPage ? 'sf-accent-text' : 'text-slate-500'}`}
+              aria-current={isCheckoutPage ? 'page' : undefined}
+            >
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              <span>Checkout</span>
+            </Link>
+          </div>
+        </nav>
 
         {cartOpen ? (
           <div className="fixed inset-0 z-[110]">
