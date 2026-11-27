@@ -160,6 +160,7 @@ data-backed feature will remain unavailable until credentials are added.
 | `npm run test:comms` | Run Day 11 channel, signature, webhook, inbox, message, media-access, opt-out and RLS integration tests (requires `.env.local` and the DB password) |
 | `npm run test:ai` | Run Day 12 provider, tool, grounding, handover, usage, idempotency and RLS integration tests (requires `.env.local` and the DB password) |
 | `npm run test:ai-actions` | Run Day 13 draft, quote, confirmation, approval, stock-safety, idempotency and RLS integration tests (requires `.env.local` and the DB password) |
+| `npm run seed:storefront-products` | Top an active store up to 20 visible demo products (requires `.env.local`, DB access and `SEED_STORE_SLUG`) |
 
 ## Environment variables
 
@@ -174,11 +175,18 @@ the browser.
 | `VITE_META_CONFIG_ID` | For WhatsApp UI | Public Meta Embedded Signup configuration ID |
 | `VITE_META_GRAPH_API_VERSION` | No | Graph API version used by frontend links; defaults to `v25.0` |
 | `VITE_META_EMBEDDED_SIGNUP_VERSION` | No | Embedded Signup version; defaults to `v4`, supports `v5` |
+| `SUPABASE_DB_URL` | No | Transaction-mode Postgres connection string for local admin/test scripts |
+| `SUPABASE_DB_STATEMENT_TIMEOUT_MS` | No | Statement timeout for local scripts; defaults to `60000` |
+| `SUPABASE_PROJECT_REF` | No | Project reference fallback for local scripts |
+| `SEED_STORE_SLUG` | For seeder | Active store slug to top up with demo products |
+| `SEED_TARGET_COUNT` | No | Visible product target for the seeder; defaults to `20` |
 
 The project access token is **not** a frontend variable. It is stored via the Supabase CLI
 login (Windows Credential Manager) and is used only for management and migration commands.
 `SUPABASE_DB_PASSWORD` is loaded into the shell only for migration and integration-test
-scripts; it is never read by the browser bundle.
+scripts; it is never read by the browser bundle. The storefront seeder writes directly as the
+database owner for local/admin use only; set `SEED_STORE_SLUG` (or `SEED_BUSINESS_ID`) and
+`SEED_TARGET_COUNT` as needed.
 
 Auth emails use the project's Site URL and redirect allow list. Configure those in the
 Supabase dashboard or with the Management API before testing registration or password

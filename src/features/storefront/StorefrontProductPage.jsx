@@ -248,7 +248,7 @@ export default function StorefrontProductPage() {
           <div className="mt-6 flex items-end justify-between gap-4 border-b border-slate-100 pb-6">
             <div>
               <p className="text-xs font-medium text-slate-500">Price</p>
-              <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+              <p className="mt-1 text-3xl font-extrabold tracking-tight sf-accent-text">
                 {product.priceFrom ? 'From ' : ''}
                 {formatCurrency(product.price, { currency: product.currency })}
               </p>
@@ -319,10 +319,9 @@ export default function StorefrontProductPage() {
               </div>
 
               <Button
-                className="h-11 flex-1 rounded-xl"
+                className="h-11 flex-1 rounded-xl !bg-brand-600 hover:!bg-brand-700"
                 disabled={!inStock}
                 onClick={handleAddToCart}
-                style={{ backgroundColor: inStock ? store.brandColor : undefined }}
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 {inStock ? 'Add to cart' : 'Out of stock'}

@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
 import { Client } from 'pg';
+import { databaseClientConfig } from './db-client-config.mjs';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
 const supabaseUrl = process.env.VITE_SUPABASE_URL?.trim();
@@ -65,15 +66,13 @@ function unwrapRpc(data) {
   return Array.isArray(data) ? data[0] : data;
 }
 
-const db = new Client({
-  host: `db.${projectRef}.supabase.co`,
-  port: 5432,
-  user: 'postgres',
-  password: databasePassword,
-  database: 'postgres',
-  ssl: { rejectUnauthorized: false },
-  application_name: 'orderflow-ai-day4-catalogue-tests',
-});
+const db = new Client(
+  databaseClientConfig({
+    applicationName: 'orderflow-ai-day4-catalogue-tests',
+    projectRef,
+    password: databasePassword,
+  }),
+);
 
 function createTestClient() {
   return createClient(supabaseUrl, supabaseKey, {

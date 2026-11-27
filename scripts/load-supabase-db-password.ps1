@@ -77,5 +77,18 @@ if ([string]::IsNullOrWhiteSpace($password)) {
 }
 
 $env:SUPABASE_DB_PASSWORD = $password
+
+$envPath = Join-Path (Split-Path -Parent $PSScriptRoot) '.env.local'
+if ((Test-Path -LiteralPath $envPath) -and -not $env:SUPABASE_DB_URL) {
+    $urlLine = Get-Content -LiteralPath $envPath | Where-Object { $_ -match '^\s*SUPABASE_DB_URL\s*=' } | Select-Object -First 1
+    if ($urlLine) {
+        $env:SUPABASE_DB_URL = ($urlLine -split '=', 2)[1].Trim().Trim('"', "'")
+    }
+}
+
 $ErrorActionPreference = $previousErrorActionPreference
-Write-Output 'SUPABASE_DB_PASSWORD loaded for this session.'
+$message = 'SUPABASE_DB_PASSWORD loaded for this session.'
+if ($env:SUPABASE_DB_URL) {
+    $message += ' SUPABASE_DB_URL loaded.'
+}
+Write-Output $message

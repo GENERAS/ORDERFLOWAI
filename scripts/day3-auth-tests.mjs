@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
 import { Client } from 'pg';
+import { databaseClientConfig } from './db-client-config.mjs';
 import { getPostAuthPath } from '../src/features/auth/authRouting.js';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
@@ -73,15 +74,13 @@ function checkEqual(name, actual, expected) {
   );
 }
 
-const db = new Client({
-  host: `db.${projectRef}.supabase.co`,
-  port: 5432,
-  user: 'postgres',
-  password: databasePassword,
-  database: 'postgres',
-  ssl: { rejectUnauthorized: false },
-  application_name: 'orderflow-ai-day3-auth-tests',
-});
+const db = new Client(
+  databaseClientConfig({
+    applicationName: 'orderflow-ai-day3-auth-tests',
+    projectRef,
+    password: databasePassword,
+  }),
+);
 
 function createTestClient(authOverrides = {}) {
   return createClient(supabaseUrl, supabaseKey, {

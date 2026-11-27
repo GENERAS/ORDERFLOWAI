@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { Client } from 'pg';
+import { databaseClientConfig } from './db-client-config.mjs';
 
 /**
  * Run a SQL file (or SQL from stdin) against the linked Supabase database.
@@ -50,17 +51,13 @@ if (!password) {
 const projectRef = await resolveProjectRef();
 const sql = await readSql();
 
-const client = new Client({
-  host: `db.${projectRef}.supabase.co`,
-  port: 5432,
-  user: 'postgres',
-  password,
-  database: 'postgres',
-  // Supabase presents a CA chain that Node does not ship by default. This tool
-  // is only used for local schema checks and RLS tests, never in the browser.
-  ssl: { rejectUnauthorized: false },
-  application_name: 'orderflow-ai-db-query',
-});
+const client = new Client(
+  databaseClientConfig({
+    applicationName: 'orderflow-ai-db-query',
+    projectRef,
+    password,
+  }),
+);
 
 try {
   await client.connect();

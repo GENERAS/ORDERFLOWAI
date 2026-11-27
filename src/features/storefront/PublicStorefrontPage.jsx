@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  BadgeCheck,
   Loader2,
   MessageCircle,
   PackageSearch,
@@ -111,14 +113,11 @@ export default function PublicStorefrontPage() {
 
   return (
     <div>
-      <section
-        className="border-b border-slate-200"
-        style={{ backgroundColor: `${store.brandColor}0b` }}
-      >
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)] lg:items-end">
+      <section className="sf-hero border-b border-brand-100">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:items-center">
             <div>
-              <p className="sf-kicker">Curated for you</p>
+              <p className="sf-kicker sf-accent-text">Your catalogue</p>
               <h1 className="mt-4 max-w-3xl text-4xl font-extrabold tracking-[-0.045em] text-slate-900 sm:text-6xl">
                 {store.name}
               </h1>
@@ -127,8 +126,8 @@ export default function PublicStorefrontPage() {
                   'Browse current products, check availability and place an order directly with this business.'}
               </p>
 
-              <label className="sf-surface mt-8 flex max-w-xl items-center gap-3 px-4 py-3 shadow-sm focus-within:ring-2 focus-within:ring-slate-900/10">
-                <Search className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+              <label className="sf-surface mt-8 flex max-w-xl items-center gap-3 px-4 py-3 shadow-sm focus-within:ring-2 focus-within:ring-brand-200">
+                <Search className="h-5 w-5 shrink-0 sf-accent-text" aria-hidden="true" />
                 <input
                   type="search"
                   value={searchInput}
@@ -138,41 +137,101 @@ export default function PublicStorefrontPage() {
                   className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
                 />
               </label>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a
+                  href="#products"
+                  className="sf-accent-bg inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition hover:brightness-95"
+                >
+                  Browse products
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+                {store.contactPhone ? (
+                  <a
+                    href={`tel:${store.contactPhone}`}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-brand-200"
+                  >
+                    <MessageCircle className="h-4 w-4 sf-accent-text" aria-hidden="true" />
+                    Call the store
+                  </a>
+                ) : null}
+              </div>
             </div>
 
-            <div className="sf-surface p-6 sm:p-7">
-              <p className="text-sm font-bold text-slate-900">A simpler way to order</p>
-              <div className="mt-5 space-y-5">
-                <div className="flex gap-3">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 sf-accent-text" aria-hidden="true" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">Live catalogue prices</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Prices and availability are confirmed before your order is created.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 sf-accent-text" aria-hidden="true" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">WhatsApp support</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Continue your order in chat and get confirmation from the business.
-                    </p>
-                  </div>
-                </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sf-promo p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 sf-accent-text">
+                  <BadgeCheck className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-sm font-bold text-slate-900">Current prices</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Prices and availability come from the live catalogue.
+                </p>
+              </div>
+              <div className="sf-promo p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 sf-accent-text">
+                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-sm font-bold text-slate-900">Business approval</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  The business confirms the order before payment is arranged.
+                </p>
+              </div>
+              <div className="sf-promo p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 sf-accent-text">
+                  <PackageSearch className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-sm font-bold text-slate-900">Easy discovery</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Filter by category, sort by price and add what you need.
+                </p>
+              </div>
+              <div className="sf-promo p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 sf-accent-text">
+                  <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-sm font-bold text-slate-900">Direct contact</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Published phone or email details connect you to this store.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <section className="border-b border-slate-100 bg-white">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 py-6 sm:grid-cols-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-extrabold sf-accent-text">
+              1
+            </span>
+            <p className="text-sm text-slate-600">Choose products from this catalogue.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-extrabold sf-accent-text">
+              2
+            </span>
+            <p className="text-sm text-slate-600">Add them to your cart and review details.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-extrabold sf-accent-text">
+              3
+            </span>
+            <p className="text-sm text-slate-600">Check out and wait for business approval.</p>
+          </div>
+        </div>
+      </section>
+
+      <div
+        id="products"
+        className="scroll-mt-24 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
+      >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="sf-kicker">The collection</p>
+            <p className="sf-kicker sf-accent-text">Your catalogue</p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Browse all products
+              Shop the collection
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               {loading ? 'Loading products…' : `${count} available product${count === 1 ? '' : 's'}`}
@@ -199,11 +258,11 @@ export default function PublicStorefrontPage() {
           <button
             type="button"
             onClick={() => setCategoryId(null)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-              categoryId === null
-                ? 'sf-accent-bg text-white shadow-sm'
-                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
-            }`}
+              className={`sf-chip ${
+                categoryId === null
+                  ? 'sf-accent-bg text-white shadow-md'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-50'
+              }`}
           >
             All products
           </button>
@@ -212,10 +271,10 @@ export default function PublicStorefrontPage() {
               key={category.id}
               type="button"
               onClick={() => setCategoryId(category.id)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              className={`sf-chip ${
                 categoryId === category.id
-                  ? 'sf-accent-bg text-white shadow-sm'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                  ? 'sf-accent-bg text-white shadow-md'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-50'
               }`}
             >
               {category.name}
@@ -271,6 +330,31 @@ export default function PublicStorefrontPage() {
           </>
         )}
       </div>
+
+      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="overflow-hidden rounded-3xl bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500 p-8 text-white shadow-lg sm:p-10">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/80">
+                Sell on OrderFlow AI
+              </p>
+              <p className="mt-3 max-w-2xl text-2xl font-extrabold tracking-tight sm:text-3xl">
+                Ready to put your business online?
+              </p>
+              <p className="mt-2 text-sm leading-6 text-white/85">
+                Put your business online, publish products and receive approved orders.
+              </p>
+            </div>
+            <a
+              href="/register"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-white px-6 text-sm font-extrabold text-slate-900 shadow-sm transition hover:bg-brand-50"
+            >
+              Get started
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

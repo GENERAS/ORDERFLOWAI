@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Loader2,
   Menu,
+  MessageCircle,
   Minus,
+  Phone,
   Plus,
   ShoppingBag,
   Store as StoreIcon,
@@ -135,6 +138,27 @@ export default function StorefrontLayout() {
         className="sf-root min-h-screen bg-slate-50 text-slate-900"
         style={{ '--sf-accent': accent }}
       >
+        <div className="sf-topbar">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6 lg:px-8">
+            <span className="flex min-w-0 items-center gap-2 font-semibold">
+              <StoreIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{store.name}</span>
+            </span>
+            <div className="flex items-center gap-4">
+              {store.contactPhone ? (
+                <a
+                  href={`tel:${store.contactPhone}`}
+                  className="flex items-center gap-1.5 font-semibold hover:text-white"
+                >
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                  Help line: {store.contactPhone}
+                </a>
+              ) : null}
+              <span className="hidden sm:inline">Powered by OrderFlow AI</span>
+            </div>
+          </div>
+        </div>
+
         <header
           className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"
           style={{ borderTopColor: accent, borderTopWidth: 2 }}
@@ -168,11 +192,14 @@ export default function StorefrontLayout() {
 
             <div className="flex items-center gap-2">
               <nav className="hidden items-center gap-1 sm:flex">
+                <Link to={`/store/${store.slug}`} className="sf-nav-link">
+                  Home
+                </Link>
                 <Link
-                  to={`/store/${store.slug}`}
-                  className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
+                  className="sf-nav-link"
                 >
-                  Shop
+                  Products
                 </Link>
                 {store.contactEmail || store.contactPhone ? (
                   <a
@@ -181,7 +208,7 @@ export default function StorefrontLayout() {
                         ? `mailto:${store.contactEmail}`
                         : `tel:${store.contactPhone}`
                     }
-                    className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    className="sf-nav-link"
                   >
                     Contact
                   </a>
@@ -191,7 +218,7 @@ export default function StorefrontLayout() {
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="relative inline-flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                className="sf-accent-bg relative inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-95"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Cart</span>
@@ -224,7 +251,14 @@ export default function StorefrontLayout() {
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
-                Shop all products
+                Home
+              </Link>
+              <Link
+                to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Products
               </Link>
               {store.contactEmail || store.contactPhone ? (
                 <a
@@ -238,6 +272,14 @@ export default function StorefrontLayout() {
                   Contact business
                 </a>
               ) : null}
+              <Link
+                to="/register"
+                onClick={() => setMobileOpen(false)}
+                className="mt-2 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm font-semibold sf-accent-text"
+              >
+                Sell on OrderFlow AI
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </nav>
           ) : null}
         </header>
@@ -246,21 +288,107 @@ export default function StorefrontLayout() {
           <Outlet />
         </main>
 
-        <footer className="border-t border-slate-200 bg-white py-12">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6 lg:px-8">
-            <div className="text-sm text-slate-500">
-              <p className="font-extrabold tracking-tight text-slate-900">{store.name}</p>
-              {store.description ? (
-                <p className="mt-2 max-w-2xl leading-6">{store.description}</p>
-              ) : null}
-              {store.contactAddress ? (
-                <p className="mt-2">{store.contactAddress}</p>
-              ) : null}
+        <footer className="mt-16 border-t border-slate-200 bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+            <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <div className="flex items-center gap-3">
+                  {store.logoUrl ? (
+                    <img
+                      src={store.logoUrl}
+                      alt=""
+                      className="h-10 w-10 rounded-xl object-cover ring-1 ring-slate-200"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl text-xs font-extrabold text-white sf-accent-bg">
+                      {store.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <p className="text-base font-extrabold tracking-tight text-slate-900">
+                    {store.name}
+                  </p>
+                </div>
+                {store.description ? (
+                  <p className="mt-4 text-sm leading-6 text-slate-500">{store.description}</p>
+                ) : null}
+                {store.contactAddress ? (
+                  <p className="mt-3 text-sm leading-6 text-slate-500">{store.contactAddress}</p>
+                ) : null}
+              </div>
+
+              <div>
+                <p className="sf-kicker">Shop</p>
+                <div className="mt-4 space-y-3 text-sm">
+                  <Link
+                    to={`/store/${store.slug}`}
+                    className="block text-slate-600 hover:text-brand-600"
+                  >
+                    Home
+                  </Link>
+                  <Link
+                    to={{ pathname: `/store/${store.slug}`, hash: '#products' }}
+                    className="block text-slate-600 hover:text-brand-600"
+                  >
+                    All products
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setCartOpen(true)}
+                    className="block text-slate-600 hover:text-brand-600"
+                  >
+                    Cart ({cartCount})
+                  </button>
+                  <Link
+                    to={`/store/${store.slug}/checkout`}
+                    className="block text-slate-600 hover:text-brand-600"
+                  >
+                    Checkout
+                  </Link>
+                </div>
+              </div>
+
+              <div>
+                <p className="sf-kicker">Customer care</p>
+                <div className="mt-4 space-y-3 text-sm text-slate-600">
+                  {store.contactPhone ? (
+                    <a href={`tel:${store.contactPhone}`} className="block hover:text-brand-600">
+                      Call {store.contactPhone}
+                    </a>
+                  ) : null}
+                  {store.contactEmail ? (
+                    <a href={`mailto:${store.contactEmail}`} className="block hover:text-brand-600">
+                      Email the business
+                    </a>
+                  ) : null}
+                  <p className="leading-6">
+                    Order details and delivery information are confirmed before checkout.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-brand-50 p-5">
+                <p className="sf-kicker">Sell on OrderFlow AI</p>
+                <p className="mt-3 text-sm font-bold leading-6 text-slate-900">
+                  Ready to put your business online?
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Put your business online and reach more customers.
+                </p>
+                <Link
+                  to="/register"
+                  className="mt-4 inline-flex items-center gap-2 text-sm font-bold sf-accent-text"
+                >
+                  Get started
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
-            <div className="text-sm sm:text-right">
-              <p className="sf-kicker">OrderFlow AI</p>
-              <p className="mt-2 text-xs leading-5 text-slate-500">
-                Live catalogue prices. Business-approved orders. No payment collected here.
+
+            <div className="mt-10 flex flex-col gap-3 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <p>© {new Date().getFullYear()} {store.name}. All rights reserved.</p>
+              <p className="flex items-center gap-1.5">
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                Live catalogue prices. Business-approved orders.
               </p>
             </div>
           </div>
@@ -380,7 +508,7 @@ export default function StorefrontLayout() {
                   Final total is confirmed from live catalogue prices at checkout.
                 </p>
                 <Button
-                  className="mt-4 h-11 w-full rounded-xl"
+                  className="mt-4 h-11 w-full rounded-xl !bg-brand-600 hover:!bg-brand-700"
                   disabled={cart.length === 0}
                   onClick={() => {
                     setCartOpen(false);
@@ -408,8 +536,7 @@ export default function StorefrontLayout() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-xl"
-              style={{ backgroundColor: accent }}
+              className="sf-accent-bg flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-xl"
             >
               <Badge className="border-0 bg-white/20 text-white ring-0">{cartCount}</Badge>
               View cart

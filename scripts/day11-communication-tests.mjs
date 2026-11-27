@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
 import { Client } from 'pg';
+import { databaseClientConfig } from './db-client-config.mjs';
 import { toHex, verifyMetaSignature } from '../supabase/functions/whatsapp-webhook/signature.js';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
@@ -78,15 +79,13 @@ function unwrapRpc(data) {
   return Array.isArray(data) ? data[0] : data;
 }
 
-const db = new Client({
-  host: `db.${projectRef}.supabase.co`,
-  port: 5432,
-  user: 'postgres',
-  password: databasePassword,
-  database: 'postgres',
-  ssl: { rejectUnauthorized: false },
-  application_name: 'orderflow-ai-day11-communication-tests',
-});
+const db = new Client(
+  databaseClientConfig({
+    applicationName: 'orderflow-ai-day11-communication-tests',
+    projectRef,
+    password: databasePassword,
+  }),
+);
 
 function createTestClient() {
   return createClient(supabaseUrl, supabaseKey, {
