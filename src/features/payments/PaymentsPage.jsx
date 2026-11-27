@@ -227,13 +227,22 @@ export default function PaymentsPage() {
           </p>
         </div>
 
-        <Link
-          to="/payments/new"
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Record payment
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/payments/requests"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 transition-colors hover:bg-slate-50"
+          >
+            <ReceiptText className="h-4 w-4" aria-hidden="true" />
+            WhatsApp requests
+          </Link>
+          <Link
+            to="/payments/new"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Record payment
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

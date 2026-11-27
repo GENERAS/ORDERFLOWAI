@@ -2,6 +2,7 @@ import {
   Activity,
   BarChart3,
   Building2,
+  ClipboardList,
   CreditCard,
   Database,
   LayoutDashboard,
@@ -27,6 +28,12 @@ export const platformNavigationItems = Object.freeze([
     label: 'Businesses',
     to: '/platform/businesses',
     icon: Building2,
+    available: true,
+  },
+  {
+    label: 'Merchant Onboarding',
+    to: '/platform/onboarding',
+    icon: ClipboardList,
     available: true,
   },
   {

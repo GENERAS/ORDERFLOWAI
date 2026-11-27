@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  BadgePercent,
   Boxes,
+  CalendarDays,
   Clock3,
   CreditCard,
   Inbox,
@@ -9,6 +11,7 @@ import {
   Package,
   ShoppingCart,
   Sparkles,
+  Truck,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -28,6 +31,12 @@ import {
   getWorkspaceRecentActivity,
   toAnalyticsServiceError,
 } from '../../services/analyticsService';
+import {
+  getAnswerLabel,
+  getFocusRecommendations,
+  getOnboardingQuestions,
+} from '../../config/onboardingQuestions';
+import { getOnboardingProgress } from '../../services/onboardingService';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 import { useAuth } from '../auth/authContext';
 import { StatCard } from './components/StatCard';
@@ -52,12 +61,47 @@ const ACTIVITY_LABELS = Object.freeze({
   cancelled: 'Order cancelled',
 });
 
+const FOCUS_ICONS = Object.freeze({
+  Package,
+  BadgePercent,
+  Truck,
+  CalendarDays,
+  ShoppingCart,
+  Sparkles,
+  Inbox,
+  Boxes,
+  CreditCard,
+  Users,
+});
+
 const nextSteps = [
-  { to: '/assistant', label: 'Test the read-only AI assistant', icon: Sparkles },
-  { to: '/products', label: 'Add products and photos', icon: Package },
-  { to: '/inventory', label: 'Configure stock', icon: Boxes },
-  { to: '/inbox', label: 'Capture customer inquiries', icon: Inbox },
-  { to: '/settings', label: 'Set currency and business profile', icon: CreditCard },
+  {
+    to: '/assistant',
+    label: 'Test the read-only AI assistant',
+    icon: Sparkles,
+    module: 'ai_assistant',
+  },
+  { to: '/products', label: 'Add products and photos', icon: Package, module: 'products' },
+  { to: '/inventory', label: 'Configure stock', icon: Boxes, module: 'inventory' },
+  {
+    to: '/wholesale',
+    label: 'Set bulk prices and quotes',
+    icon: BadgePercent,
+    module: 'wholesale_pricing',
+  },
+  {
+    to: '/distribution',
+    label: 'Add suppliers and purchase orders',
+    icon: Truck,
+    module: 'supplier_orders',
+  },
+  { to: '/inbox', label: 'Capture customer inquiries', icon: Inbox, module: 'inbox' },
+  {
+    to: '/settings',
+    label: 'Set currency and business profile',
+    icon: CreditCard,
+    module: 'settings',
+  },
 ];
 
 function formatCount(value) {
@@ -65,10 +109,12 @@ function formatCount(value) {
 }
 
 export default function DashboardPage() {
-  const { activeBusiness } = useAuth();
+  const { activeBusiness, hasModule } = useAuth();
   const businessId = activeBusiness?.id;
+  const visibleNextSteps = nextSteps.filter((step) => hasModule(step.module));
   const [overview, setOverview] = useState(null);
   const [activity, setActivity] = useState([]);
+  const [onboarding, setOnboarding] = useState(null);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
@@ -83,11 +129,13 @@ export default function DashboardPage() {
     Promise.all([
       getWorkspaceDashboardData(businessId),
       getWorkspaceRecentActivity(businessId, 8),
+      getOnboardingProgress(businessId).catch(() => null),
     ])
-      .then(([overviewValue, activityValue]) => {
+      .then(([overviewValue, activityValue, onboardingValue]) => {
         if (!active) return;
         setOverview(overviewValue);
         setActivity(activityValue);
+        setOnboarding(onboardingValue);
         setError('');
       })
       .catch((loadError) => {
@@ -146,6 +194,19 @@ export default function DashboardPage() {
       hint: `${formatCount(overview?.ordersWithBalance)} orders with a balance`,
     },
   ];
+  const typeAnswers = onboarding?.typeAnswers ?? {};
+  const focusRecommendations = getFocusRecommendations({
+    businessType: activeBusiness?.businessType,
+    answers: typeAnswers,
+  }).filter((item) => hasModule(item.module));
+  const answerSummary = getOnboardingQuestions(activeBusiness?.businessType)
+    .filter((question) => typeAnswers[question.key])
+    .slice(0, 3)
+    .map((question) => ({
+      key: question.key,
+      label: question.label,
+      value: getAnswerLabel(question, typeAnswers[question.key]),
+    }));
 
   return (
     <div className="space-y-6">
@@ -214,6 +275,59 @@ export default function DashboardPage() {
           verified payments. Unpaid orders are never treated as revenue.
         </p>
       </section>
+
+      {focusRecommendations.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle as="h2">Where to put your effort</CardTitle>
+              <CardDescription>
+                Built from your business type and the answers you gave during setup.
+              </CardDescription>
+            </div>
+            <Badge variant="brand">Your focus plan</Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {answerSummary.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {answerSummary.map((answer) => (
+                  <Badge key={answer.key} variant="neutral" title={answer.label}>
+                    {answer.value}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {focusRecommendations.map(({ key, to, label, description, icon, module }) => {
+                const Icon = FOCUS_ICONS[icon] ?? Sparkles;
+                return (
+                  <Link
+                    key={key}
+                    to={to}
+                    className="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-3 transition-colors hover:border-brand-200 hover:bg-brand-50/50"
+                    title={`Open ${module}`}
+                  >
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-800">{label}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                        {description}
+                      </span>
+                    </span>
+                    <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
+                  </Link>
+                );
+              })}
+            </div>
+            <Link
+              to="/settings"
+              className="text-xs font-semibold text-brand-700 hover:text-brand-800"
+            >
+              Change your business type or setup answers in settings →
+            </Link>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -284,7 +398,7 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {nextSteps.map(({ to, label, icon: Icon }) => (
+            {visibleNextSteps.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}

@@ -46,6 +46,29 @@ export const INDUSTRY_OPTIONS = Object.freeze([
   { value: 'other', label: 'Other' },
 ]);
 
+export const BUSINESS_TYPE_OPTIONS = Object.freeze([
+  {
+    value: 'retail',
+    label: 'Retail business',
+    description: 'Sell products directly to consumers with an online store and visual search.',
+  },
+  {
+    value: 'wholesale',
+    label: 'Wholesale business',
+    description: 'Sell larger quantities to other businesses and resellers.',
+  },
+  {
+    value: 'distribution',
+    label: 'Distribution business',
+    description: 'Supply products to retailers, institutions and other customers.',
+  },
+  {
+    value: 'service',
+    label: 'Service business',
+    description: 'Take bookings for appointments, rentals, consultations and repairs.',
+  },
+]);
+
 export const COUNTRY_OPTIONS = Object.freeze(
   COUNTRY_CODES.map((code) => ({
     value: code,

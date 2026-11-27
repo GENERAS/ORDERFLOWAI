@@ -119,6 +119,30 @@ export function mapPayment(row) {
   };
 }
 
+export function mapPaymentRequest(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    businessId: row.business_id,
+    orderId: row.order_id,
+    orderNumber: row.order_number,
+    sessionId: row.session_id,
+    conversationId: row.conversation_id,
+    customerName: row.customer_name,
+    method: row.method,
+    amount: Number(row.amount ?? 0),
+    currency: row.currency,
+    providerReference: row.provider_reference ?? null,
+    status: row.status,
+    notes: row.notes ?? null,
+    verifiedAt: row.verified_at ?? null,
+    verifiedByName: row.verified_by_name ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    totalCount: Number(row.total_count ?? 1),
+  };
+}
+
 export function mapPaymentRefund(row) {
   if (!row) return null;
   return {
@@ -474,4 +498,40 @@ export async function rejectRefund(refundId, reason) {
   });
   if (error) throw toPaymentServiceError(error);
   return mapPaymentRefund(unwrapRpc(data));
+}
+
+export async function listPaymentRequests({
+  businessId,
+  status = '',
+  search = '',
+  limit = 50,
+}) {
+  const { data, error } = await getClient().rpc('whatsapp_commerce_list_payment_requests', {
+    p_business_id: businessId,
+    p_status: status || null,
+    p_search: search || null,
+    p_limit: clampPageSize(limit),
+  });
+  if (error) throw toPaymentServiceError(error);
+  const rows = Array.isArray(data) ? data : [];
+  return {
+    data: rows.map(mapPaymentRequest),
+    count: Number(rows[0]?.total_count ?? rows.length),
+  };
+}
+
+export async function resolvePaymentRequest({
+  requestId,
+  action,
+  providerReference = '',
+  note = '',
+}) {
+  const { data, error } = await getClient().rpc('whatsapp_commerce_resolve_payment_request', {
+    p_request_id: requestId,
+    p_action: action,
+    p_provider_reference: providerReference || null,
+    p_note: note || null,
+  });
+  if (error) throw toPaymentServiceError(error);
+  return unwrapRpc(data);
 }

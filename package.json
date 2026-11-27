@@ -18,8 +18,15 @@
     "test:storefront": "node --env-file=.env.local scripts/day9-storefront-tests.mjs",
     "test:media": "node --env-file=.env.local scripts/day10-media-tests.mjs",
     "test:comms": "node --env-file=.env.local scripts/day11-communication-tests.mjs",
+    "test:whatsapp-commerce": "node --env-file=.env.local scripts/whatsapp-commerce-tests.mjs",
+    "test:platform-onboarding": "node --env-file=.env.local scripts/platform-onboarding-console-tests.mjs",
+    "test:business-types": "node --env-file=.env.local scripts/business-type-modules-tests.mjs",
+    "test:wholesale-distribution": "node --env-file=.env.local scripts/wholesale-distribution-tests.mjs",
+    "test:public-bookings": "node --env-file=.env.local scripts/public-service-bookings-tests.mjs",
+    "test:self-service-bookings": "node --env-file=.env.local scripts/self-service-booking-tests.mjs",
     "test:ai": "node --env-file=.env.local scripts/day12-ai-commerce-tests.mjs",
     "test:ai-actions": "node --env-file=.env.local scripts/day13-ai-commerce-actions-tests.mjs",
+    "test:type-onboarding": "node --env-file=.env.local scripts/type-specific-onboarding-tests.mjs",
     "seed:storefront-products": "node --env-file=.env.local scripts/seed-storefront-products.mjs"
   },
   "dependencies": {

@@ -96,6 +96,17 @@ function getClient() {
   }
 }
 
+async function dispatchOrderNotifications(businessId) {
+  if (!businessId) return;
+  try {
+    await getClient().functions.invoke('notification-dispatcher', {
+      body: { businessId },
+    });
+  } catch {
+    return;
+  }
+}
+
 function clampPageSize(value) {
   return Math.min(
     Math.max(1, Math.floor(Number(value) || DEFAULT_PAGE_SIZE)),
@@ -500,7 +511,9 @@ export async function updateOrderStatus({ orderId, status }) {
   });
 
   if (error) throw toOrderServiceError(error);
-  return mapOrder(unwrapRpc(data));
+  const order = mapOrder(unwrapRpc(data));
+  await dispatchOrderNotifications(order?.businessId);
+  return order;
 }
 
 export async function cancelOrder({ orderId, reason }) {
@@ -513,5 +526,7 @@ export async function cancelOrder({ orderId, reason }) {
   });
 
   if (error) throw toOrderServiceError(error);
-  return mapOrder(unwrapRpc(data));
+  const order = mapOrder(unwrapRpc(data));
+  await dispatchOrderNotifications(order?.businessId);
+  return order;
 }

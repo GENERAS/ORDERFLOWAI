@@ -116,13 +116,10 @@ export default function LoginPage() {
           <Alert variant="error">
             <p>{formError}</p>
             {errorCode === 'email_not_confirmed' ? (
-              <Link
-                to="/verify-email"
-                state={{ email: toTrimmedString(form.email) }}
-                className="mt-1 inline-block font-semibold underline underline-offset-2"
-              >
-                Resend the confirmation email
-              </Link>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                Ask the workspace administrator to turn off Confirm email in Supabase
+                Authentication, then sign in again.
+              </p>
             ) : null}
           </Alert>
         ) : null}

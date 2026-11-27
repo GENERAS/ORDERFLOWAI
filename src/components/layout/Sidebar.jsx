@@ -15,7 +15,10 @@ const roleLabels = {
 export function Sidebar({ open = false, onClose = () => {} }) {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isHidden = !isDesktop && !open;
-  const { memberships, activeBusiness, activeMembership, platform } = useAuth();
+  const { memberships, activeBusiness, activeMembership, platform, hasModule } = useAuth();
+  const visibleNavigationItems = navigationItems.filter((item) =>
+    hasModule(item.module),
+  );
 
   const closeOnMobile = () => {
     if (!isDesktop) onClose();
@@ -73,7 +76,7 @@ export function Sidebar({ open = false, onClose = () => {} }) {
             Workspace
           </p>
           <ul className="space-y-1">
-            {navigationItems.map(({ label, to, icon: Icon }) => (
+            {visibleNavigationItems.map(({ label, to, icon: Icon }) => (
               <li key={to}>
                 <NavLink
                   to={to}

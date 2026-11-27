@@ -6,6 +6,7 @@ import { AuthProvider } from './features/auth/AuthProvider';
 import { AuthLayout } from './features/auth/AuthLayout';
 import {
   RequireAuth,
+  RequireModule,
   RequirePlatformPermission,
   RequireWorkspace,
   RootRedirect,
@@ -30,6 +31,9 @@ const PlatformOverviewPage = lazy(
 );
 const PlatformBusinessesPage = lazy(
   () => import('./features/platform/PlatformBusinessesPage'),
+);
+const PlatformOnboardingConsolePage = lazy(
+  () => import('./features/platform/PlatformOnboardingConsolePage'),
 );
 const PlatformUsersPage = lazy(() => import('./features/platform/PlatformUsersPage'));
 const PlatformStorefrontsPage = lazy(
@@ -59,6 +63,10 @@ const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'));
 const AssistantPage = lazy(() => import('./features/ai/AssistantPage'));
 const InboxPage = lazy(() => import('./features/inbox/InboxPage'));
 const ChannelsPage = lazy(() => import('./features/channels/ChannelsPage'));
+const BookingsPage = lazy(() => import('./features/bookings/BookingsPage'));
+const WholesalePricingPage = lazy(
+  () => import('./features/wholesale/WholesalePricingPage'),
+);
 const OrdersPage = lazy(() => import('./features/orders/OrdersPage'));
 const OrderEditorPage = lazy(
   () => import('./features/orders/OrderEditorPage'),
@@ -73,9 +81,15 @@ const ProductEditorPage = lazy(
 const CategoriesPage = lazy(() => import('./features/products/CategoriesPage'));
 const BrandsPage = lazy(() => import('./features/products/BrandsPage'));
 const AttributesPage = lazy(() => import('./features/products/AttributesPage'));
+const ImageIntelligencePage = lazy(
+  () => import('./features/images/ImageIntelligencePage'),
+);
 const InventoryPage = lazy(() => import('./features/inventory/InventoryPage'));
 const InventoryItemPage = lazy(
   () => import('./features/inventory/InventoryItemPage'),
+);
+const DistributionPage = lazy(
+  () => import('./features/distribution/DistributionPage'),
 );
 const StockMovementsPage = lazy(
   () => import('./features/inventory/StockMovementsPage'),
@@ -94,6 +108,9 @@ const RecordPaymentPage = lazy(
 const PaymentDetailPage = lazy(
   () => import('./features/payments/PaymentDetailPage'),
 );
+const PaymentRequestsPage = lazy(
+  () => import('./features/payments/PaymentRequestsPage'),
+);
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage'));
 const TeamPage = lazy(() => import('./features/team/TeamPage'));
 const InvitationPage = lazy(() => import('./features/team/InvitationPage'));
@@ -103,6 +120,18 @@ const StoreManagementPage = lazy(
 );
 const StorefrontLayout = lazy(
   () => import('./features/storefront/StorefrontLayout'),
+);
+const ServiceBookingLayout = lazy(
+  () => import('./features/storefront/ServiceBookingLayout'),
+);
+const PublicServiceBookingsPage = lazy(
+  () => import('./features/storefront/PublicServiceBookingsPage'),
+);
+const PublicServiceBookingPage = lazy(
+  () => import('./features/storefront/PublicServiceBookingPage'),
+);
+const PublicBookingLookupPage = lazy(
+  () => import('./features/storefront/PublicBookingLookupPage'),
 );
 const PublicStorefrontPage = lazy(
   () => import('./features/storefront/PublicStorefrontPage'),
@@ -128,6 +157,12 @@ export default function App() {
               <Route path="forgot-password" element={<ForgotPasswordPage />} />
               <Route path="reset-password" element={<ResetPasswordPage />} />
               <Route path="auth/callback" element={<AuthCallbackPage />} />
+            </Route>
+
+            <Route path="store/:storeSlug/bookings" element={<ServiceBookingLayout />}>
+              <Route index element={<PublicServiceBookingsPage />} />
+              <Route path="lookup" element={<PublicBookingLookupPage />} />
+              <Route path=":offerId" element={<PublicServiceBookingPage />} />
             </Route>
 
             <Route path="store/:storeSlug" element={<StorefrontLayout />}>
@@ -163,6 +198,13 @@ export default function App() {
                     }
                   >
                     <Route path="businesses" element={<PlatformBusinessesPage />} />
+                  </Route>
+                  <Route
+                    element={
+                      <RequirePlatformPermission permission="platform.onboarding.read" />
+                    }
+                  >
+                    <Route path="onboarding" element={<PlatformOnboardingConsolePage />} />
                   </Route>
                   <Route
                     element={
@@ -243,6 +285,22 @@ export default function App() {
                   <Route path="assistant" element={<AssistantPage />} />
                   <Route path="inbox" element={<InboxPage />} />
                   <Route path="channels" element={<ChannelsPage />} />
+                  <Route
+                    path="bookings"
+                    element={
+                      <RequireModule module="bookings">
+                        <BookingsPage />
+                      </RequireModule>
+                    }
+                  />
+                  <Route
+                    path="wholesale"
+                    element={
+                      <RequireModule module="wholesale_pricing">
+                        <WholesalePricingPage />
+                      </RequireModule>
+                    }
+                  />
                   <Route path="orders" element={<OrdersPage />} />
                   <Route path="orders/new" element={<OrderEditorPage />} />
                   <Route
@@ -268,6 +326,14 @@ export default function App() {
                     path="products/:productId/edit"
                     element={<ProductEditorPage />}
                   />
+                  <Route
+                    path="image-intelligence"
+                    element={
+                      <RequireModule module="image_search">
+                        <ImageIntelligencePage />
+                      </RequireModule>
+                    }
+                  />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route
                     path="inventory/movements"
@@ -276,6 +342,14 @@ export default function App() {
                   <Route
                     path="inventory/items/:inventoryItemId"
                     element={<InventoryItemPage />}
+                  />
+                  <Route
+                    path="distribution"
+                    element={
+                      <RequireModule module="supplier_orders">
+                        <DistributionPage />
+                      </RequireModule>
+                    }
                   />
                   <Route path="customers" element={<CustomersPage />} />
                   <Route
@@ -293,6 +367,10 @@ export default function App() {
                   <Route path="payments" element={<PaymentsPage />} />
                   <Route path="payments/new" element={<RecordPaymentPage />} />
                   <Route
+                    path="payments/requests"
+                    element={<PaymentRequestsPage />}
+                  />
+                  <Route
                     path="payments/:paymentId"
                     element={<PaymentDetailPage />}
                   />
@@ -300,7 +378,11 @@ export default function App() {
                   <Route path="team" element={<TeamPage />} />
                   <Route
                     path="store"
-                    element={<StoreManagementPage />}
+                    element={
+                      <RequireModule module="storefront">
+                        <StoreManagementPage />
+                      </RequireModule>
+                    }
                   />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="*" element={<NotFoundPage />} />

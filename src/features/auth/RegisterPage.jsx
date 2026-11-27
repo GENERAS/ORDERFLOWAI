@@ -5,7 +5,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { FormField } from '../../components/ui/FormField';
 import { PasswordField } from '../../components/ui/PasswordField';
-import { signUp } from '../../services/authService';
+import { signInWithPassword, signUp } from '../../services/authService';
 import { buildAppUrl } from '../../utils/url';
 import {
   isBlank,
@@ -89,7 +89,19 @@ export default function RegisterPage() {
         return;
       }
 
-      navigate('/verify-email', { replace: true, state: { email } });
+      try {
+        await signInWithPassword({ email, password: form.password });
+        navigate('/', { replace: true });
+        return;
+      } catch (signInError) {
+        if (signInError.code === 'email_not_confirmed') {
+          setFormError(
+            'Email confirmation is still enabled in Supabase. Turn off Confirm email in Authentication → Sign In / Providers → Email, then try again.',
+          );
+          return;
+        }
+        throw signInError;
+      }
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -100,7 +112,7 @@ export default function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
-      description="Start with your account. You will set up your business workspace next."
+      description="Create your account and continue straight to your business workspace setup."
       footer={
         <p className="text-center">
           Already have an account?{' '}

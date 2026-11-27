@@ -22,7 +22,7 @@ const ERROR_MESSAGES = Object.freeze({
   refresh_token_not_found: 'Your session has expired. Sign in again.',
   reauthentication_needed: 'Sign in again before changing your password.',
   over_email_send_rate_limit:
-    'Too many emails have been sent. Wait a few minutes and try again.',
+    'Email confirmation is still enabled in Supabase and its free email limit is reached. Turn off Confirm email in Supabase Authentication → Sign In / Providers → Email, or wait a few minutes.',
   over_request_rate_limit: 'Too many attempts. Wait a few moments and try again.',
   over_sms_send_rate_limit: 'Too many messages have been sent. Try again later.',
   '23505': 'That workspace identifier is already taken.',
@@ -105,6 +105,7 @@ function mapBusiness(row) {
     name: row.name,
     slug: row.slug,
     industry: row.industry ?? null,
+    businessType: row.business_type ?? null,
     country: row.country,
     currency: row.currency,
     timezone: row.timezone,
@@ -253,7 +254,7 @@ export async function fetchMemberships(userId) {
   const businessIds = [...new Set(memberRows.map((row) => row.business_id))];
   const { data: businessRows, error: businessError } = await supabase
     .from('businesses')
-    .select('id, name, slug, industry, country, currency, timezone, created_at, updated_at')
+    .select('id, name, slug, industry, business_type, country, currency, timezone, created_at, updated_at')
     .in('id', businessIds);
 
   if (businessError) throw toAuthServiceError(businessError);
@@ -269,6 +270,7 @@ export async function createBusiness({
   name,
   slug,
   industry,
+  businessType,
   country,
   currency,
   timezone,
@@ -278,6 +280,7 @@ export async function createBusiness({
     business_name: String(name ?? '').trim(),
     business_slug: slug,
     business_industry: industry ? String(industry).trim() : null,
+    business_business_type: businessType ? String(businessType).trim() : null,
     business_country: country,
     business_currency: currency,
     business_timezone: timezone,

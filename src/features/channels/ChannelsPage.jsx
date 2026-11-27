@@ -19,9 +19,15 @@ import {
   listChannels,
   toCommunicationServiceError,
 } from '../../services/communicationService';
+import {
+  getOnboardingProgress,
+  updateOnboardingProgress,
+} from '../../services/onboardingService';
 import { formatDate, formatDateTime } from '../../utils/format';
 import { useAuth } from '../auth/authContext';
 import { launchWhatsAppEmbeddedSignup } from './embeddedSignup';
+import WhatsAppCommerceSettingsCard from './WhatsAppCommerceSettingsCard';
+import WhatsAppConnectionPaths from './WhatsAppConnectionPaths';
 
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
 
@@ -53,6 +59,7 @@ export default function ChannelsPage() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [progress, setProgress] = useState(null);
   const signupCleanupRef = useRef(null);
 
   const canManage = MANAGER_ROLES.includes(activeMembership?.role);
@@ -78,6 +85,21 @@ export default function ChannelsPage() {
     void Promise.resolve().then(loadChannels);
   }, [loadChannels]);
 
+  useEffect(() => {
+    let active = true;
+    if (!businessId) return undefined;
+    getOnboardingProgress(businessId)
+      .then((value) => {
+        if (active) setProgress(value);
+      })
+      .catch(() => {
+        if (active) setProgress(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [businessId]);
+
   useEffect(
     () => () => {
       if (typeof signupCleanupRef.current === 'function') signupCleanupRef.current();
@@ -85,55 +107,112 @@ export default function ChannelsPage() {
     [],
   );
 
-  const handleConnect = useCallback(() => {
-    if (!businessId || !canConnect || connecting) return;
+  const persistProgress = useCallback(
+    async (patch) => {
+      if (!businessId) return;
+      try {
+        const value = await updateOnboardingProgress({ businessId, ...patch });
+        setProgress(value);
+      } catch {
+        return;
+      }
+    },
+    [businessId],
+  );
 
-    setConnecting(true);
-    setError('');
-    setSuccess('');
+  const handleConnect = useCallback(
+    async (path = 'business_app', options = {}) => {
+      if (!businessId || !canConnect || connecting) return;
 
-    const dispose = launchWhatsAppEmbeddedSignup({
-      appId: metaPublicConfig.appId,
-      configId: metaPublicConfig.configId,
-      version: metaPublicConfig.embeddedSignupVersion,
-      graphApiVersion: metaPublicConfig.graphApiVersion,
-      onComplete: async ({
-        code,
-        wabaId,
-        phoneNumberId,
-        businessPortfolioId,
-      }) => {
-        try {
-          await connectWhatsApp({
-            businessId,
-            code,
-            wabaId,
-            phoneNumberId,
-            businessPortfolioId,
+      setConnecting(true);
+      setError('');
+      setSuccess('');
+      await persistProgress({
+        whatsappPath: path,
+        whatsappStatus:
+          path === 'regular_messenger' ? 'checking_eligibility' : 'waiting_owner_authorization',
+        ownerApprovedMigration: Boolean(options.ownerApprovedMigration),
+        notes:
+          path === 'regular_messenger'
+            ? 'Waiting for Meta-supported migration eligibility check.'
+            : 'Waiting for the owner to approve Meta signup.',
+      });
+
+      const dispose = launchWhatsAppEmbeddedSignup({
+        appId: metaPublicConfig.appId,
+        configId: metaPublicConfig.configId,
+        version: metaPublicConfig.embeddedSignupVersion,
+        graphApiVersion: metaPublicConfig.graphApiVersion,
+        onComplete: async ({
+          code,
+          wabaId,
+          phoneNumberId,
+          businessPortfolioId,
+        }) => {
+          try {
+            await connectWhatsApp({
+              businessId,
+              code,
+              wabaId,
+              phoneNumberId,
+              businessPortfolioId,
+            });
+            setSuccess('WhatsApp was connected successfully.');
+            await persistProgress({
+              whatsappPath: path,
+              whatsappStatus: 'connected',
+              notes: 'WhatsApp connection test succeeded.',
+            });
+            await loadChannels();
+          } catch (connectError) {
+            setError(toCommunicationServiceError(connectError).message);
+            await persistProgress({
+              whatsappPath: path,
+              whatsappStatus: 'failed',
+              notes: toCommunicationServiceError(connectError).message,
+            });
+          } finally {
+            setConnecting(false);
+            signupCleanupRef.current = null;
+          }
+        },
+        onCancel: async () => {
+          setSuccess('WhatsApp signup was cancelled. You can try again any time.');
+          await persistProgress({
+            whatsappPath: path,
+            whatsappStatus: 'not_connected',
+            notes: 'Owner cancelled Meta signup.',
           });
-          setSuccess('WhatsApp was connected successfully.');
-          await loadChannels();
-        } catch (connectError) {
-          setError(toCommunicationServiceError(connectError).message);
-        } finally {
           setConnecting(false);
           signupCleanupRef.current = null;
-        }
-      },
-      onCancel: () => {
-        setSuccess('WhatsApp Embedded Signup was cancelled.');
-        setConnecting(false);
-        signupCleanupRef.current = null;
-      },
-      onError: (signupError) => {
-        setError(errorMessage(signupError));
-        setConnecting(false);
-        signupCleanupRef.current = null;
-      },
-    });
+        },
+        onError: async (signupError) => {
+          const message = errorMessage(signupError);
+          setError(message);
+          await persistProgress({
+            whatsappPath: path,
+            whatsappStatus: 'failed',
+            notes: message,
+          });
+          setConnecting(false);
+          signupCleanupRef.current = null;
+        },
+      });
 
-    signupCleanupRef.current = dispose;
-  }, [businessId, canConnect, connecting, loadChannels, metaPublicConfig]);
+      signupCleanupRef.current = dispose;
+    },
+    [businessId, canConnect, connecting, loadChannels, metaPublicConfig, persistProgress],
+  );
+
+  const handleSkipWhatsApp = async () => {
+    await persistProgress({
+      whatsappPath: 'skip',
+      whatsappStatus: 'not_connected',
+      notes: 'Business is active without WhatsApp.',
+      externalAction: 'When ready, use this page to authorize a WhatsApp number through Meta.',
+    });
+    setSuccess('Your workspace is active. You can connect WhatsApp later.');
+  };
 
   const handleDisconnect = async () => {
     if (!businessId || !whatsappChannel) return;
@@ -246,6 +325,26 @@ export default function ChannelsPage() {
               </Button>
             ) : undefined
           }
+        />
+      ) : null}
+
+      {businessId ? (
+        <WhatsAppConnectionPaths
+          progress={progress}
+          canManage={canManage}
+          canConnect={canConnect}
+          connected={isChannelConnected(whatsappChannel)}
+          connecting={connecting}
+          onConnect={handleConnect}
+          onSkip={handleSkipWhatsApp}
+        />
+      ) : null}
+
+      {businessId ? (
+        <WhatsAppCommerceSettingsCard
+          businessId={businessId}
+          canManage={canManage}
+          connected={isChannelConnected(whatsappChannel)}
         />
       ) : null}
 

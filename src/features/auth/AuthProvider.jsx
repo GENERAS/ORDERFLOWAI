@@ -9,6 +9,7 @@ import {
   toAuthServiceError,
 } from '../../services/authService';
 import { fetchPlatformSupportSessions } from '../platform/platformService';
+import { fetchWorkspaceModules } from '../../services/workspaceModuleService';
 import { AuthContext } from './authContext';
 
 const ACTIVE_BUSINESS_STORAGE_KEY = 'orderflow.activeBusinessId';
@@ -28,6 +29,7 @@ const EMPTY_STATE = Object.freeze({
   profile: null,
   memberships: [],
   activeBusinessId: null,
+  workspaceModules: [],
   platform: EMPTY_PLATFORM,
   error: null,
 });
@@ -93,6 +95,7 @@ function mapSupportSessionMembership(session) {
     name: session.business_name,
     slug: session.business_slug,
     industry: session.business_industry ?? null,
+    businessType: session.business_business_type ?? null,
     country: session.business_country,
     currency: session.business_currency,
     timezone: session.business_timezone,
@@ -217,6 +220,15 @@ export function AuthProvider({ children }) {
       if (requestId !== requestIdRef.current) return;
 
       const activeBusinessId = resolveActiveBusinessId(memberships);
+      let workspaceModules = [];
+      if (activeBusinessId) {
+        try {
+          workspaceModules = await fetchWorkspaceModules(activeBusinessId);
+        } catch {
+          workspaceModules = [];
+        }
+      }
+
       storeActiveBusinessId(activeBusinessId);
       currentUserIdRef.current = userId;
       hydratedRef.current = true;
@@ -228,6 +240,7 @@ export function AuthProvider({ children }) {
         profile,
         memberships,
         activeBusinessId,
+        workspaceModules,
         platform,
         error: null,
       });
@@ -479,6 +492,23 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
+  const refreshWorkspaceModules = useCallback(async () => {
+    const businessId = authState.activeBusinessId;
+    if (!businessId) return [];
+
+    try {
+      const modules = await fetchWorkspaceModules(businessId);
+      setAuthState((previous) =>
+        previous.activeBusinessId === businessId
+          ? { ...previous, workspaceModules: modules }
+          : previous,
+      );
+      return modules;
+    } catch (error) {
+      throw toAuthServiceError(error);
+    }
+  }, [authState.activeBusinessId]);
+
   const signOut = useCallback(async () => {
     try {
       await signOutRequest();
@@ -535,6 +565,34 @@ export function AuthProvider({ children }) {
   }, [authState.user, refreshPlatformAccess]);
 
   useEffect(() => {
+    let active = true;
+
+    if (authState.status !== 'authenticated' || !authState.activeBusinessId) {
+      setAuthState((previous) =>
+        previous.workspaceModules.length
+          ? { ...previous, workspaceModules: [] }
+          : previous,
+      );
+      return undefined;
+    }
+
+    fetchWorkspaceModules(authState.activeBusinessId)
+      .then((modules) => {
+        if (!active) return;
+        setAuthState((previous) =>
+          previous.activeBusinessId === authState.activeBusinessId
+            ? { ...previous, workspaceModules: modules }
+            : previous,
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [authState.status, authState.activeBusinessId]);
+
+  useEffect(() => {
     if (authState.status !== 'authenticated') return undefined;
 
     let lastRun = 0;
@@ -564,14 +622,28 @@ export function AuthProvider({ children }) {
     [authState.memberships, authState.activeBusinessId],
   );
 
+  const hasModule = useCallback(
+    (moduleCode) => {
+      if (!moduleCode) return true;
+      if (!authState.workspaceModules.length) return true;
+      return authState.workspaceModules.some(
+        (module) => module.code === moduleCode && module.enabled,
+      );
+    },
+    [authState.workspaceModules],
+  );
+
   const value = useMemo(
     () => ({
       ...authState,
       activeBusiness: activeMembership?.business ?? null,
       activeMembership,
+      businessType: activeMembership?.business?.businessType ?? null,
       isConfigured: env.isSupabaseConfigured,
       refreshMemberships,
       refreshPlatformAccess,
+      refreshWorkspaceModules,
+      hasModule,
       activateSupportSession,
       selectBusiness,
       signOut,
@@ -582,6 +654,8 @@ export function AuthProvider({ children }) {
       activeMembership,
       refreshMemberships,
       refreshPlatformAccess,
+      refreshWorkspaceModules,
+      hasModule,
       activateSupportSession,
       selectBusiness,
       signOut,

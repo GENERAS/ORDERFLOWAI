@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bot, CreditCard, ExternalLink, Globe2, Loader2, Save, Settings2, BellRing } from 'lucide-react';
+import { BellRing, Bot, CreditCard, ExternalLink, Globe2, LayoutGrid, Loader2, Save, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
@@ -14,8 +14,19 @@ import {
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FormField } from '../../components/ui/FormField';
 import { SelectField } from '../../components/ui/SelectField';
+import { BUSINESS_TYPE_OPTIONS } from '../../config/businessOptions';
+import { getOnboardingQuestions } from '../../config/onboardingQuestions';
+import {
+  getOnboardingProgress,
+  saveOnboardingAnswers,
+} from '../../services/onboardingService';
 import { formatCurrency } from '../../utils/format';
 import { useAuth } from '../auth/authContext';
+import {
+  fetchWorkspaceModules,
+  updateWorkspaceBusinessType,
+  updateWorkspaceModule,
+} from '../../services/workspaceModuleService';
 import {
   getWorkspaceSettings,
   getWorkspaceSubscription,
@@ -26,6 +37,7 @@ import {
 const initialForm = Object.freeze({
   name: '',
   industry: '',
+  businessType: '',
   country: 'RW',
   currency: 'RWF',
   timezone: 'Africa/Kigali',
@@ -42,7 +54,7 @@ const AI_TONE_OPTIONS = Object.freeze([
   { value: 'professional', label: 'Professional' },
 ]);
 
-function CheckboxField({ id, label, description, checked, onChange }) {
+function CheckboxField({ id, label, description, checked, onChange, disabled = false }) {
   return (
     <label
       htmlFor={id}
@@ -52,8 +64,9 @@ function CheckboxField({ id, label, description, checked, onChange }) {
         id={id}
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-200"
+        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-200 disabled:cursor-not-allowed disabled:opacity-60"
       />
       <span>
         <span className="block text-sm font-medium text-slate-800">{label}</span>
@@ -64,12 +77,22 @@ function CheckboxField({ id, label, description, checked, onChange }) {
 }
 
 export default function SettingsPage() {
-  const { activeBusiness, refreshMemberships } = useAuth();
+  const {
+    activeBusiness,
+    activeMembership,
+    hasModule,
+    refreshMemberships,
+    refreshWorkspaceModules,
+  } = useAuth();
   const businessId = activeBusiness?.id;
+  const canManageModules = ['owner', 'admin'].includes(activeMembership?.role);
   const [form, setForm] = useState(initialForm);
+  const [answers, setAnswers] = useState({});
   const [subscription, setSubscription] = useState(null);
+  const [workspaceModules, setWorkspaceModules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingModule, setSavingModule] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -83,12 +106,15 @@ export default function SettingsPage() {
     Promise.all([
       getWorkspaceSettings(businessId),
       getWorkspaceSubscription(businessId),
+      fetchWorkspaceModules(businessId),
+      getOnboardingProgress(businessId).catch(() => null),
     ])
-      .then(([settings, currentSubscription]) => {
+      .then(([settings, currentSubscription, modules, progress]) => {
         if (!active) return;
         setForm({
           name: settings.name,
           industry: settings.industry ?? '',
+          businessType: activeBusiness?.businessType ?? '',
           country: settings.country,
           currency: settings.currency,
           timezone: settings.timezone,
@@ -98,7 +124,9 @@ export default function SettingsPage() {
           aiTone: settings.aiTone,
           aiRequireConfirmation: settings.aiRequireConfirmation,
         });
+        setAnswers(progress?.typeAnswers ?? {});
         setSubscription(currentSubscription);
+        setWorkspaceModules(modules);
         setError('');
       })
       .catch((loadError) => {
@@ -111,10 +139,15 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [businessId]);
+  }, [businessId, activeBusiness?.businessType]);
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
+    setSuccess('');
+  };
+
+  const updateAnswer = (key, value) => {
+    setAnswers((current) => ({ ...current, [key]: value || undefined }));
     setSuccess('');
   };
 
@@ -127,10 +160,27 @@ export default function SettingsPage() {
     setSuccess('');
 
     try {
+      const typeChanged =
+        canManageModules &&
+        form.businessType &&
+        form.businessType !== activeBusiness?.businessType;
+
+      if (typeChanged) {
+        await updateWorkspaceBusinessType(businessId, form.businessType);
+      }
+
       const saved = await updateWorkspaceSettings(businessId, form);
+      const relevantKeys = new Set(
+        getOnboardingQuestions(form.businessType).map((question) => question.key),
+      );
+      const relevantAnswers = Object.fromEntries(
+        Object.entries(answers).filter(([key, value]) => relevantKeys.has(key) && value),
+      );
+      await saveOnboardingAnswers(businessId, relevantAnswers);
       setForm({
         name: saved.name,
         industry: saved.industry ?? '',
+        businessType: typeChanged ? form.businessType : activeBusiness?.businessType ?? '',
         country: saved.country,
         currency: saved.currency,
         timezone: saved.timezone,
@@ -140,12 +190,52 @@ export default function SettingsPage() {
         aiTone: saved.aiTone,
         aiRequireConfirmation: saved.aiRequireConfirmation,
       });
-      setSuccess('Workspace settings saved.');
+      if (typeChanged) {
+        await refreshWorkspaceModules();
+      }
+      setSuccess(
+        typeChanged
+          ? 'Workspace settings saved and modules updated for this business type.'
+          : 'Workspace settings saved.',
+      );
       await refreshMemberships();
     } catch (saveError) {
       setError(toWorkspaceSettingsServiceError(saveError).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const optionalModules = workspaceModules.filter((module) =>
+    [
+      'storefront',
+      'image_search',
+      'bookings',
+      'wholesale_pricing',
+      'supplier_orders',
+    ].includes(module.code),
+  );
+  const storefrontEnabled =
+    workspaceModules.find((module) => module.code === 'storefront')?.enabled ??
+    hasModule('storefront');
+
+  const handleModuleToggle = async (moduleCode, enabled) => {
+    if (!businessId || !canManageModules) return;
+
+    setSavingModule(moduleCode);
+    setError('');
+    setSuccess('');
+
+    try {
+      await updateWorkspaceModule(businessId, moduleCode, enabled);
+      const modules = await fetchWorkspaceModules(businessId);
+      setWorkspaceModules(modules);
+      await refreshWorkspaceModules();
+      setSuccess('Workspace modules updated.');
+    } catch (moduleError) {
+      setError(toWorkspaceSettingsServiceError(moduleError).message);
+    } finally {
+      setSavingModule('');
     }
   };
 
@@ -210,6 +300,15 @@ export default function SettingsPage() {
               value={form.industry}
               onChange={(event) => updateField('industry', event.target.value)}
             />
+            <SelectField
+              id="settings-business-type"
+              label="Business type"
+              value={form.businessType}
+              options={BUSINESS_TYPE_OPTIONS}
+              disabled={!canManageModules}
+              onChange={(event) => updateField('businessType', event.target.value)}
+              hint={canManageModules ? 'Changing this resets modules to this business type defaults.' : 'Only owners and admins can change this.'}
+            />
             <FormField
               id="settings-country"
               label="Country code"
@@ -231,6 +330,33 @@ export default function SettingsPage() {
               className="sm:col-span-2"
               onChange={(event) => updateField('timezone', event.target.value)}
             />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle as="h2">Assistant focus answers</CardTitle>
+              <CardDescription>
+                These answers shape your dashboard focus plan and how WhatsApp and AI help.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {getOnboardingQuestions(form.businessType).map((question) => (
+                <SelectField
+                  key={question.key}
+                  id={`settings-${question.key}`}
+                  label={question.label}
+                  value={answers[question.key] ?? ''}
+                  options={question.options}
+                  disabled={!canManageModules}
+                  hint={question.hint}
+                  onChange={(event) => updateAnswer(question.key, event.target.value)}
+                />
+              ))}
+            </div>
           </CardContent>
         </Card>
 
@@ -267,6 +393,36 @@ export default function SettingsPage() {
               checked={form.notifyPayments}
               onChange={(value) => updateField('notifyPayments', value)}
             />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle as="h2">Workspace modules</CardTitle>
+              <CardDescription>
+                Optional tools are enabled by default only when they match your
+                business type.
+              </CardDescription>
+            </div>
+            <LayoutGrid className="h-5 w-5 text-slate-400" aria-hidden="true" />
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-3">
+            {optionalModules.map((module) => (
+              <CheckboxField
+                key={module.code}
+                id={`module-${module.code}`}
+                label={module.label}
+                description={
+                  module.source === 'override'
+                    ? 'Manually enabled for this workspace.'
+                    : `Included with the ${module.source} defaults.`
+                }
+                checked={module.enabled}
+                disabled={!canManageModules || savingModule === module.code}
+                onChange={(checked) => handleModuleToggle(module.code, checked)}
+              />
+            ))}
           </CardContent>
         </Card>
 
@@ -343,26 +499,28 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle as="h2">Online store</CardTitle>
-              <CardDescription>
-                Manage the public storefront name, description, logo, contact
-                details and product visibility.
-              </CardDescription>
-            </div>
-            <ExternalLink className="h-5 w-5 text-slate-400" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <Link
-              to="/store"
-              className="inline-flex h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800"
-            >
-              Manage online store
-            </Link>
-          </CardContent>
-        </Card>
+        {storefrontEnabled ? (
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle as="h2">Online store</CardTitle>
+                <CardDescription>
+                  Manage the public storefront name, description, logo, contact
+                  details and product visibility.
+                </CardDescription>
+              </div>
+              <ExternalLink className="h-5 w-5 text-slate-400" aria-hidden="true" />
+            </CardHeader>
+            <CardContent>
+              <Link
+                to="/store"
+                className="inline-flex h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                Manage online store
+              </Link>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <div className="flex justify-end">
           <Button type="submit" disabled={saving || loading}>

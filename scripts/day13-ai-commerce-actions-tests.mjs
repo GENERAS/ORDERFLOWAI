@@ -167,7 +167,7 @@ async function cleanup() {
 }
 
 try {
-  check('order action tool names are allowlisted', TOOL_NAMES.length === 15);
+  check('order and booking tool names are allowlisted', TOOL_NAMES.length === 19);
   checkEqual('tool definitions match allowlist', TOOL_DEFINITIONS.length, TOOL_NAMES.length);
   check(
     'prepare_order_draft is exposed',
@@ -202,6 +202,29 @@ try {
   });
   check('approval tool is rejected by validator', !approvalCall.ok);
 
+  check(
+    'service offer listing tool is accepted',
+    validateToolCall({ name: 'list_service_offers', arguments: {} }).ok,
+  );
+  check(
+    'invalid availability date is rejected',
+    !validateToolCall({
+      name: 'check_service_availability',
+      arguments: { offer_id: randomUUID(), date: 'tomorrow' },
+    }).ok,
+  );
+  check(
+    'invalid booking timestamp is rejected',
+    !validateToolCall({
+      name: 'create_service_booking',
+      arguments: { offer_id: randomUUID(), customer_id: randomUUID(), starts_at: 'later' },
+    }).ok,
+  );
+  check(
+    'unknown tool still fails closed',
+    !validateToolCall({ name: 'delete_booking', arguments: {} }).ok,
+  );
+
   const systemPrompt = buildSystemPrompt({
     businessName: 'Test Shop',
     supportedLanguages: ['en'],
@@ -209,6 +232,8 @@ try {
   });
   check('prompt requires explicit confirmation', systemPrompt.includes('explicit confirmation'));
   check('prompt forbids approval claims', systemPrompt.includes('Never claim business approval'));
+  check('prompt gates service booking confirmation', systemPrompt.includes('Never create a service booking until'));
+  check('prompt requires existing booking customer', systemPrompt.includes('Resolve an existing workspace customer before booking'));
 
   const parsed = parseAssistantOutput(JSON.stringify({
     answer: 'Draft prepared.',
@@ -219,6 +244,13 @@ try {
   }), []);
   checkEqual('order id is parsed from assistant output', typeof parsed.orderId, 'string');
   checkEqual('business approval flag is parsed', parsed.businessApprovalRequired, true);
+  const parsedBooking = parseAssistantOutput(JSON.stringify({
+    answer: 'Booking confirmed.',
+    language: 'en',
+    bookingId: randomUUID(),
+    bookingConfirmationCode: 'ABC12345',
+  }), []);
+  checkEqual('booking confirmation code is parsed', parsedBooking.bookingConfirmationCode, 'ABC12345');
 
   await db.connect();
   await cleanup();

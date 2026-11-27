@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { handleWhatsappCommerce } from '../_shared/whatsapp-commerce.js';
 import { verifyMetaSignature } from './signature.js';
 
 const CORS_HEADERS = {
@@ -72,6 +73,13 @@ function verifyRequest(request) {
   });
 }
 
+async function eventKeyFor(rawBody) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawBody));
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 async function processWebhook(request) {
   const appSecret = requiredEnv('META_APP_SECRET');
   const signature = request.headers.get('X-Hub-Signature-256');
@@ -95,7 +103,12 @@ async function processWebhook(request) {
     throw new ApiError('Unexpected webhook payload.', 400, '22023');
   }
 
+  const eventKey = await eventKeyFor(rawBody);
   const client = createServiceRoleClient();
+  await callRpc(client, 'whatsapp_commerce_record_webhook_event', {
+    p_event_key: eventKey,
+    p_payload: payload,
+  });
   const result = await callRpc(client, 'communication_process_whatsapp_webhook', {
     p_payload: payload,
   });
@@ -105,7 +118,24 @@ async function processWebhook(request) {
       ? {}
       : { result };
 
-  return jsonResponse({ ...resultFields, ok: true });
+  const commerce = await handleWhatsappCommerce(client, payload, {
+    graphApiVersion: Deno.env.get('META_GRAPH_API_VERSION') || 'v25.0',
+  }).catch((error) => ({
+    processed: 0,
+    skipped: 0,
+    failed: 1,
+    error: error instanceof Error ? error.message : 'WhatsApp commerce failed.',
+  }));
+
+  await callRpc(client, 'whatsapp_commerce_complete_webhook_event', {
+    p_event_key: eventKey,
+    p_ingest_status: String(resultFields.status ?? 'processed') === 'failed' ? 'failed' : 'processed',
+    p_commerce_status: commerce.failed > 0 ? 'failed' : 'processed',
+    p_business_id: resultFields.business_id ?? null,
+    p_error_message: commerce.error ?? null,
+  });
+
+  return jsonResponse({ ...resultFields, ok: true, commerce });
 }
 
 Deno.serve(async (request) => {

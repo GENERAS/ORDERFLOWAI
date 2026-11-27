@@ -39,6 +39,19 @@ export function RequireWorkspace() {
   return <Outlet />;
 }
 
+export function RequireModule({ module, children }) {
+  const { status, error, retry, hasModule } = useAuth();
+
+  if (status === 'loading') return <PageLoader />;
+  if (status === 'error') {
+    return <AuthErrorScreen message={error} onRetry={retry} />;
+  }
+  if (status !== 'authenticated') return <Navigate to="/login" replace />;
+  if (!hasModule(module)) return <Navigate to="/overview" replace />;
+
+  return children ?? <Outlet />;
+}
+
 export function RequirePlatformPermission({ permission }) {
   const { status, error, retry, platform } = useAuth();
   const location = useLocation();

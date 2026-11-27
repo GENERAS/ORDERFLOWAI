@@ -7,11 +7,13 @@ import {
   readProviderConfig,
 } from '../_shared/ai-provider.js';
 import {
+  BUSINESS_TYPE_PERSONAS,
   SUPPORTED_LANGUAGES,
-  TOOL_DEFINITIONS,
   buildSystemPrompt,
   detectLanguage,
+  filterToolDefinitions,
   parseAssistantOutput,
+  resolveAllowedToolNames,
   resolveLanguage,
   validateToolCall,
 } from '../_shared/ai-tools.js';
@@ -94,6 +96,29 @@ const ORDER_TOOL_NAMES = new Set([
   'submit_confirmed_order_for_business_approval',
   'ai_search_order_preparations',
 ]);
+
+const BOOKING_TOOL_NAMES = new Set([
+  'list_service_offers',
+  'check_service_availability',
+  'resolve_service_booking_customer',
+  'create_service_booking',
+]);
+
+const MUTATING_TOOL_NAMES = new Set([
+  ...ORDER_TOOL_NAMES,
+  'create_service_booking',
+]);
+
+const TOOL_RPC_NAMES = Object.freeze({
+  list_service_offers: 'self_service_list_booking_services',
+  check_service_availability: 'self_service_check_booking_availability',
+  resolve_service_booking_customer: 'self_service_resolve_booking_customer',
+  create_service_booking: 'self_service_create_booking',
+});
+
+function toolRpcName(name) {
+  return TOOL_RPC_NAMES[name] ?? name;
+}
 
 function toolRpcArguments(name, argumentsValue, businessId, context) {
   const base = { p_business_id: businessId };
@@ -192,6 +217,37 @@ function toolRpcArguments(name, argumentsValue, businessId, context) {
       p_status: argumentsValue.status ?? null,
       p_limit: argumentsValue.limit ?? 25,
       p_offset: 0,
+    };
+  }
+  if (name === 'list_service_offers') {
+    return base;
+  }
+  if (name === 'check_service_availability') {
+    return {
+      ...base,
+      p_offer_id: argumentsValue.offer_id,
+      p_date: argumentsValue.date,
+    };
+  }
+  if (name === 'resolve_service_booking_customer') {
+    return {
+      ...base,
+      p_conversation_id: context.conversationId ?? null,
+      p_customer_id: argumentsValue.customer_id ?? null,
+      p_phone: argumentsValue.phone ?? null,
+    };
+  }
+  if (name === 'create_service_booking') {
+    return {
+      ...base,
+      p_offer_id: argumentsValue.offer_id,
+      p_customer_id: argumentsValue.customer_id,
+      p_starts_at: argumentsValue.starts_at,
+      p_confirmation_text: context.message,
+      p_party_size: argumentsValue.party_size ?? 1,
+      p_notes: argumentsValue.notes ?? null,
+      p_source: 'ai_assistant',
+      p_idempotency_key: context.idempotencyKey,
     };
   }
   return base;
@@ -317,6 +373,36 @@ function collectSourceRecords(name, result, sources) {
       });
     }
   }
+
+  if (name === 'list_service_offers' && Array.isArray(result.services)) {
+    for (const service of result.services) {
+      if (!service?.id) continue;
+      sources.set(`service:${service.id}`, {
+        type: 'service',
+        id: service.id,
+        label: service.name ?? service.id,
+        record: service,
+      });
+    }
+  }
+
+  if (name === 'check_service_availability' && result.found && result.offerId) {
+    sources.set(`availability:${result.offerId}:${result.date}`, {
+      type: 'availability',
+      id: `${result.offerId}:${result.date}`,
+      label: `Availability for ${result.offerId} on ${result.date}`,
+      record: result,
+    });
+  }
+
+  if (name === 'create_service_booking' && result.booking?.id) {
+    sources.set(`booking:${result.booking.id}`, {
+      type: 'booking',
+      id: result.booking.id,
+      label: result.booking.confirmationCode ?? result.booking.id,
+      record: result.booking,
+    });
+  }
 }
 
 async function resolveProductImageUrls(serviceClient, sourceRecords) {
@@ -362,8 +448,9 @@ async function executeTool({
   serviceClient,
   sources,
   toolCalls,
+  allowedToolNames,
 }) {
-  const validation = validateToolCall({ name, arguments: args });
+  const validation = validateToolCall({ name, arguments: args }, allowedToolNames);
   if (!validation.ok) {
     const result = { ok: false, error: validation.error };
     toolCalls.push({ name, arguments: args, result });
@@ -375,7 +462,7 @@ async function executeTool({
     idempotencyKey: `${context.requestId}:${context.commandIndex}:${validation.name}`.slice(0, 128),
   };
   const { data, error } = await userClient.rpc(
-    validation.name,
+    toolRpcName(validation.name),
     toolRpcArguments(validation.name, validation.value, businessId, idempotencyContext),
   );
 
@@ -479,7 +566,7 @@ Deno.serve(async (request) => {
       ? body.language
       : 'auto';
 
-    const accessResult = await userClient.rpc('ai_get_assistant_access', {
+    const accessResult = await userClient.rpc('ai_get_assistant_access_v2', {
       p_business_id: businessId,
     });
     const access = unwrapRpc(accessResult.data);
@@ -498,6 +585,12 @@ Deno.serve(async (request) => {
     const supportedLanguages = Array.isArray(access.supportedLanguages)
       ? access.supportedLanguages
       : ['en', 'rw', 'sw', 'fr'];
+    const businessType = String(access.businessType ?? '').trim().toLowerCase();
+    const allowedToolNames = resolveAllowedToolNames(businessType);
+    const allowedToolDefinitions = filterToolDefinitions(allowedToolNames);
+    const persona = access.persona
+      ? String(access.persona)
+      : (BUSINESS_TYPE_PERSONAS[businessType] ?? BUSINESS_TYPE_PERSONAS.retail);
     if (requestedLanguage !== 'auto' && !supportedLanguages.includes(requestedLanguage)) {
       return errorResponse(request, 'UNSUPPORTED_LANGUAGE', 'That language is not enabled for this business.', 400);
     }
@@ -621,6 +714,10 @@ Deno.serve(async (request) => {
       supportedLanguages,
       language,
       extraPrompt: access.systemPromptExtra ?? '',
+      businessType,
+      persona,
+      allowedToolNames,
+      onboardingAnswers: access.onboardingAnswers ?? {},
     });
 
     const firstResponse = await provider.chat({
@@ -629,7 +726,7 @@ Deno.serve(async (request) => {
         ...history,
         { role: 'user', content: message },
       ],
-      tools: TOOL_DEFINITIONS,
+      tools: allowedToolDefinitions,
       toolChoice: 'required',
       maxTokens: Math.min(begin.maxOutputTokens ?? 700, providerConfig.maxOutputTokens),
     });
@@ -645,32 +742,34 @@ Deno.serve(async (request) => {
           serviceClient,
           sources,
           toolCalls,
+          allowedToolNames,
         });
         call.execution = outcome;
       }
     } else {
-      const outcomes = [
-        await executeTool({
-          name: 'get_business_information',
-          args: {},
+      const fallbackTools = allowedToolNames.includes('search_products')
+        ? [
+            { name: 'get_business_information', args: {} },
+            { name: 'search_products', args: { query: message, limit: 8 } },
+          ]
+        : [
+            { name: 'get_business_information', args: {} },
+            { name: 'list_service_offers', args: {} },
+          ];
+      const outcomes = [];
+      for (const [index, fallbackTool] of fallbackTools.entries()) {
+        const outcome = await executeTool({
+          ...fallbackTool,
           businessId,
-          context: { ...toolContext, commandIndex: 101 },
+          context: { ...toolContext, commandIndex: 101 + index },
           userClient,
           serviceClient,
           sources,
           toolCalls,
-        }),
-        await executeTool({
-          name: 'search_products',
-          args: { query: message, limit: 8 },
-          businessId,
-          context: { ...toolContext, commandIndex: 102 },
-          userClient,
-          serviceClient,
-          sources,
-          toolCalls,
-        }),
-      ];
+          allowedToolNames,
+        });
+        outcomes.push(outcome);
+      }
       outcomes.forEach((outcome, index) => {
         toolCalls[index].fallback = true;
       });
@@ -726,13 +825,19 @@ Deno.serve(async (request) => {
     })();
     const latencyMs = Date.now() - startedAt;
     const orderToolCalls = toolCalls.filter((call) => ORDER_TOOL_NAMES.has(call.name));
+    const bookingToolCalls = toolCalls.filter((call) => BOOKING_TOOL_NAMES.has(call.name));
     const latestOrderResult = [...orderToolCalls]
       .reverse()
       .map((call) => call.execution?.result ?? call.result)
       .find((result) => result?.order || Array.isArray(result?.items)) ?? null;
+    const latestBookingResult = [...bookingToolCalls]
+      .reverse()
+      .map((call) => call.execution?.result ?? call.result)
+      .find((result) => result?.booking) ?? null;
     const orderResult = latestOrderResult?.order ?? null;
     const preparationResult = latestOrderResult?.preparation ?? null;
     const quoteResult = latestOrderResult?.quote ?? null;
+    const bookingResult = latestBookingResult?.booking ?? null;
 
     const response = {
       answer: parsed.answer,
@@ -763,6 +868,8 @@ Deno.serve(async (request) => {
       quoteId: parsed.quoteId ?? quoteResult?.id ?? null,
       orderStatus: parsed.orderStatus ?? orderResult?.status ?? null,
       preparationStatus: parsed.preparationStatus ?? preparationResult?.status ?? null,
+      bookingId: parsed.bookingId ?? bookingResult?.id ?? null,
+      bookingConfirmationCode: parsed.bookingConfirmationCode ?? bookingResult?.confirmationCode ?? null,
       requiresCustomerConfirmation:
         parsed.requiresCustomerConfirmation
         || preparationResult?.status === 'awaiting_customer_confirmation',
@@ -778,9 +885,25 @@ Deno.serve(async (request) => {
           customerConfirmed: Boolean(orderResult?.customerConfirmedAt),
           businessApprovalRequired: orderResult?.status === 'awaiting_business_approval',
         }
+        : latestBookingResult
+          ? {
+            action: 'create_service_booking',
+            accepted: Boolean(latestBookingResult.accepted),
+            requiresReconfirmation: false,
+            customerConfirmed: true,
+            businessApprovalRequired: false,
+          }
+          : null,
+      bookingAction: latestBookingResult
+        ? {
+          accepted: Boolean(latestBookingResult.accepted),
+          bookingId: bookingResult?.id ?? null,
+          confirmationCode: bookingResult?.confirmationCode ?? null,
+          orderNumber: latestBookingResult.order?.orderNumber ?? null,
+        }
         : null,
       generatedAt: new Date().toISOString(),
-      readOnly: orderToolCalls.length === 0,
+      readOnly: !toolCalls.some((call) => MUTATING_TOOL_NAMES.has(call.name)),
     };
 
     const turnResult = await userClient.rpc('ai_record_assistant_turn', {

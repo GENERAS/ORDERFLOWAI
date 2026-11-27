@@ -4,6 +4,7 @@ import {
   Inbox,
   Loader2,
   MessageCircle,
+  RotateCcw,
   Search,
   Send,
   UserRound,
@@ -28,6 +29,7 @@ import {
   listConversations,
   listMessages,
   markConversationRead,
+  returnConversationToAI,
   sendMessage,
   setConversationStatus,
   setOptOut,
@@ -84,6 +86,7 @@ export default function InboxPage() {
   const { activeBusiness, activeMembership } = useAuth();
   const businessId = activeBusiness?.id;
   const canManage = MANAGER_ROLES.includes(activeMembership?.role);
+  const canReturnToAI = canManage || activeMembership?.role === 'staff';
 
   const [channels, setChannels] = useState([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
@@ -369,6 +372,25 @@ export default function InboxPage() {
     }
   };
 
+  const handleReturnToAI = async () => {
+    if (!selectedId || !canReturnToAI) return;
+
+    try {
+      await returnConversationToAI(selectedId, 'Returned from shared inbox');
+      const patch = { status: 'open', assigneeId: null, assigneeName: null };
+      setConversation((current) => mergeConversation(current, patch));
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === selectedId ? mergeConversation(item, patch) : item,
+        ),
+      );
+      setError('');
+      setSuccess('The assistant is handling this conversation again.');
+    } catch (returnError) {
+      setError(toCommunicationServiceError(returnError).message);
+    }
+  };
+
   const handleOptOut = async () => {
     if (!selectedId || !conversation?.externalCustomerId) return;
     const optedOut = !conversation.optedOut;
@@ -607,6 +629,20 @@ export default function InboxPage() {
                     disabled={!canManage}
                     options={statusOptions}
                   />
+                  {canReturnToAI &&
+                  (conversation.status === 'assigned' || conversation.assigneeId) ? (
+                    <div className="flex items-end">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleReturnToAI}
+                      >
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        Return to AI
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </CardHeader>

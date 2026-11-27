@@ -469,6 +469,14 @@ export async function setConversationStatus(conversationId, status) {
   return Boolean(unwrapRpc(data));
 }
 
+export async function returnConversationToAI(conversationId, reason = '') {
+  const data = await rpc('whatsapp_commerce_return_to_ai', {
+    p_conversation_id: conversationId,
+    p_reason: String(reason ?? '').trim() || null,
+  });
+  return Boolean(unwrapRpc(data));
+}
+
 export async function markConversationRead(conversationId) {
   const data = await rpc('communication_mark_conversation_read', {
     p_conversation_id: conversationId,
